@@ -17,7 +17,7 @@ void main() {
       ),
     );
 
-    expect(find.text('Welcome to Edufy'), findsOneWidget);
+    expect(find.text('Welcome to EDUSOL'), findsOneWidget);
     await tester.tap(find.text('Sign in'));
     await tester.pump();
 

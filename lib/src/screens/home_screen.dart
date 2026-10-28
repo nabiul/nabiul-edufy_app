@@ -7,6 +7,7 @@ import 'academic_screen.dart';
 import 'accounts_screen.dart';
 import 'fees_screen.dart';
 import 'enquiries_screen.dart';
+import 'optional_courses_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({
@@ -51,6 +52,9 @@ class _HomeScreenState extends State<HomeScreen> {
       setState(() {
         _user = results[0] as AppUser;
         _dashboard = results[1] as DashboardData;
+        if (!_user!.canViewOptionalCourses && _tabIndex == 4) {
+          _tabIndex = 0;
+        }
       });
     } on ApiException catch (error) {
       if (error.statusCode == 401 || error.statusCode == 403) {
@@ -75,7 +79,25 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final titles = ['Dashboard', 'Academic', 'Enquiries', 'Fees', 'Accounts', 'Profile'];
+    final titles = [
+      'Dashboard',
+      'Academic',
+      'Enquiries',
+      'Fees',
+      'Optional Courses',
+      'Accounts',
+      'Profile',
+    ];
+    final visibleTabs = <int>[
+      0,
+      1,
+      2,
+      3,
+      if (_user?.canViewOptionalCourses == true) 4,
+      5,
+      6,
+    ];
+    final selectedNavigationIndex = visibleTabs.indexOf(_tabIndex);
     return Scaffold(
       appBar: AppBar(
         toolbarHeight: 72,
@@ -118,7 +140,7 @@ class _HomeScreenState extends State<HomeScreen> {
               padding: const EdgeInsets.only(left: 2, right: 16),
               child: InkWell(
                 borderRadius: BorderRadius.circular(14),
-                onTap: () => setState(() => _tabIndex = 5),
+                onTap: () => setState(() => _tabIndex = 6),
                 child: CircleAvatar(
                   radius: 19,
                   backgroundColor: Theme.of(
@@ -138,6 +160,60 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
         ],
       ),
+      drawer: NavigationDrawer(
+        selectedIndex: selectedNavigationIndex < 0
+            ? 0
+            : selectedNavigationIndex,
+        onDestinationSelected: (index) {
+          Navigator.of(context).pop();
+          setState(() => _tabIndex = visibleTabs[index]);
+        },
+        children: [
+          const Padding(
+            padding: EdgeInsets.fromLTRB(28, 22, 16, 12),
+            child: Text(
+              'EDUSOL MENU',
+              style: TextStyle(fontWeight: FontWeight.w800),
+            ),
+          ),
+          const NavigationDrawerDestination(
+            icon: Icon(Icons.grid_view_outlined),
+            selectedIcon: Icon(Icons.grid_view_rounded),
+            label: Text('Dashboard'),
+          ),
+          const NavigationDrawerDestination(
+            icon: Icon(Icons.school_outlined),
+            selectedIcon: Icon(Icons.school_rounded),
+            label: Text('Academic'),
+          ),
+          const NavigationDrawerDestination(
+            icon: Icon(Icons.phone_in_talk_outlined),
+            selectedIcon: Icon(Icons.phone_in_talk_rounded),
+            label: Text('Enquiries'),
+          ),
+          const NavigationDrawerDestination(
+            icon: Icon(Icons.receipt_long_outlined),
+            selectedIcon: Icon(Icons.receipt_long_rounded),
+            label: Text('Fees'),
+          ),
+          if (_user?.canViewOptionalCourses == true)
+            const NavigationDrawerDestination(
+              icon: Icon(Icons.auto_stories_outlined),
+              selectedIcon: Icon(Icons.auto_stories_rounded),
+              label: Text('Optional Courses'),
+            ),
+          const NavigationDrawerDestination(
+            icon: Icon(Icons.account_balance_outlined),
+            selectedIcon: Icon(Icons.account_balance_rounded),
+            label: Text('Accounts'),
+          ),
+          const NavigationDrawerDestination(
+            icon: Icon(Icons.person_outline_rounded),
+            selectedIcon: Icon(Icons.person_rounded),
+            label: Text('Profile'),
+          ),
+        ],
+      ),
       body: _body(),
       bottomNavigationBar: DecoratedBox(
         decoration: const BoxDecoration(
@@ -152,35 +228,44 @@ class _HomeScreenState extends State<HomeScreen> {
           ],
         ),
         child: NavigationBar(
-          selectedIndex: _tabIndex,
-          onDestinationSelected: (index) => setState(() => _tabIndex = index),
-          destinations: const [
-            NavigationDestination(
+          selectedIndex: selectedNavigationIndex < 0
+              ? 0
+              : selectedNavigationIndex,
+          onDestinationSelected: (index) =>
+              setState(() => _tabIndex = visibleTabs[index]),
+          destinations: [
+            const NavigationDestination(
               icon: Icon(Icons.grid_view_outlined),
               selectedIcon: Icon(Icons.grid_view_rounded),
               label: 'Home',
             ),
-            NavigationDestination(
+            const NavigationDestination(
               icon: Icon(Icons.school_outlined),
               selectedIcon: Icon(Icons.school_rounded),
               label: 'Academic',
             ),
-            NavigationDestination(
+            const NavigationDestination(
               icon: Icon(Icons.phone_in_talk_outlined),
               selectedIcon: Icon(Icons.phone_in_talk_rounded),
               label: 'Enquiries',
             ),
-            NavigationDestination(
+            const NavigationDestination(
               icon: Icon(Icons.receipt_long_outlined),
               selectedIcon: Icon(Icons.receipt_long_rounded),
               label: 'Fees',
             ),
-            NavigationDestination(
+            if (_user?.canViewOptionalCourses == true)
+              const NavigationDestination(
+                icon: Icon(Icons.auto_stories_outlined),
+                selectedIcon: Icon(Icons.auto_stories_rounded),
+                label: 'Courses',
+              ),
+            const NavigationDestination(
               icon: Icon(Icons.account_balance_outlined),
               selectedIcon: Icon(Icons.account_balance_rounded),
               label: 'Accounts',
             ),
-            NavigationDestination(
+            const NavigationDestination(
               icon: Icon(Icons.person_outline_rounded),
               selectedIcon: Icon(Icons.person_rounded),
               label: 'Profile',
@@ -203,6 +288,7 @@ class _HomeScreenState extends State<HomeScreen> {
         dashboard: _dashboard!,
         onRefresh: _load,
         onNavigate: (index) => setState(() => _tabIndex = index),
+        canViewOptionalCourses: _user!.canViewOptionalCourses,
       ),
       1 => AcademicScreen(
         apiClient: widget.apiClient,
@@ -230,7 +316,7 @@ class _HomeScreenState extends State<HomeScreen> {
         canEditTemplate: _user!.canEditFeeTemplate,
         canDeleteTemplate: _user!.canDeleteFeeTemplate,
       ),
-      4 => AccountsScreen(
+      5 => AccountsScreen(
         apiClient: widget.apiClient,
         token: widget.token,
         canCreateDeposit: _user!.canCreateDeposit,
@@ -243,7 +329,22 @@ class _HomeScreenState extends State<HomeScreen> {
         canEditPurpose: _user!.canEditAccountPurpose,
         canDeletePurpose: _user!.canDeleteAccountPurpose,
       ),
-      2 => EnquiriesScreen(apiClient: widget.apiClient, token: widget.token, canCreate: _user!.canCreateEnquiry, canEdit: _user!.canEditEnquiry),
+      4 => OptionalCoursesScreen(
+        apiClient: widget.apiClient,
+        token: widget.token,
+        canCreate: _user!.canCreateOptionalCourse,
+        canEdit: _user!.canEditOptionalCourse,
+        canDelete: _user!.canDeleteOptionalCourse,
+        canManageEnrollment: _user!.canManageOptionalCourseEnrollment,
+        canCollectFees: _user!.canCollectOptionalCourseFees,
+        canViewReport: _user!.canViewOptionalCourseReport,
+      ),
+      2 => EnquiriesScreen(
+        apiClient: widget.apiClient,
+        token: widget.token,
+        canCreate: _user!.canCreateEnquiry,
+        canEdit: _user!.canEditEnquiry,
+      ),
       _ => _ProfileTab(user: _user!, onLogout: _logout),
     };
   }
@@ -254,11 +355,13 @@ class _DashboardTab extends StatelessWidget {
     required this.dashboard,
     required this.onRefresh,
     required this.onNavigate,
+    required this.canViewOptionalCourses,
   });
 
   final DashboardData dashboard;
   final Future<void> Function() onRefresh;
   final ValueChanged<int> onNavigate;
+  final bool canViewOptionalCourses;
 
   @override
   Widget build(BuildContext context) {
@@ -385,11 +488,22 @@ class _DashboardTab extends StatelessWidget {
                   icon: Icons.account_balance_rounded,
                   color: const Color(0xFFD27B13),
                   background: const Color(0xFFFFF4DD),
-                  onTap: () => onNavigate(4),
+                  onTap: () => onNavigate(5),
                 ),
               ),
             ],
           ),
+          if (canViewOptionalCourses) ...[
+            const SizedBox(height: 10),
+            _WorkspaceShortcut(
+              label: 'Courses',
+              caption: 'Batches, enrollments and course fees',
+              icon: Icons.auto_stories_rounded,
+              color: const Color(0xFF7A4BC2),
+              background: const Color(0xFFF3ECFF),
+              onTap: () => onNavigate(4),
+            ),
+          ],
           const SizedBox(height: 24),
           Text(
             'Important summary',
@@ -416,7 +530,7 @@ class _DashboardTab extends StatelessWidget {
                   icon: Icons.account_balance_rounded,
                   color: const Color(0xFFD27B13),
                   background: const Color(0xFFFFF4DD),
-                  onTap: () => onNavigate(4),
+                  onTap: () => onNavigate(5),
                 ),
               ),
             ],

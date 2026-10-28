@@ -11,6 +11,7 @@ import '../models/dashboard_data.dart';
 import '../models/fees.dart';
 import '../models/enquiry.dart';
 import '../models/notice.dart';
+import '../models/optional_courses.dart';
 
 class ApiClient {
   ApiClient({http.Client? client, this.onUnauthorized})
@@ -62,9 +63,25 @@ class ApiClient {
         .toList();
   }
 
-  Future<List<Enquiry>> enquiries(String token, {String? search, String? status, bool due = false}) async {
-    final body = await _get('/enquiries', token, query: {'per_page': '50', if (search?.isNotEmpty == true) 'search': search!, if (status?.isNotEmpty == true) 'status': status!, if (due) 'due': '1'});
-    return (body['data'] as List<dynamic>).map((item) => Enquiry.fromJson(item as Map<String, dynamic>)).toList();
+  Future<List<Enquiry>> enquiries(
+    String token, {
+    String? search,
+    String? status,
+    bool due = false,
+  }) async {
+    final body = await _get(
+      '/enquiries',
+      token,
+      query: {
+        'per_page': '50',
+        if (search?.isNotEmpty == true) 'search': search!,
+        if (status?.isNotEmpty == true) 'status': status!,
+        if (due) 'due': '1',
+      },
+    );
+    return (body['data'] as List<dynamic>)
+        .map((item) => Enquiry.fromJson(item as Map<String, dynamic>))
+        .toList();
   }
 
   Future<EnquiryOptions> enquiryOptions(String token) async {
@@ -77,7 +94,11 @@ class ApiClient {
     return Enquiry.fromJson(body['data'] as Map<String, dynamic>);
   }
 
-  Future<void> saveEnquiry(String token, Map<String, dynamic> data, {int? id}) async {
+  Future<void> saveEnquiry(
+    String token,
+    Map<String, dynamic> data, {
+    int? id,
+  }) async {
     if (id == null) {
       await _post('/enquiries', token, data);
     } else {
@@ -85,7 +106,11 @@ class ApiClient {
     }
   }
 
-  Future<void> saveEnquiryFollowUp(String token, int id, Map<String, dynamic> data) async => _post('/enquiries/$id/follow-up', token, data);
+  Future<void> saveEnquiryFollowUp(
+    String token,
+    int id,
+    Map<String, dynamic> data,
+  ) async => _post('/enquiries/$id/follow-up', token, data);
 
   Future<AcademicSummary> academicSummary(String token) async {
     final body = await _get('/academic/summary', token);
@@ -351,7 +376,7 @@ class ApiClient {
     required String category,
     required bool isResidential,
   }) async {
-    final data = {
+    final data = <String, dynamic>{
       'name': name,
       'fee_category': category,
       'is_residential': isResidential,
@@ -386,7 +411,7 @@ class ApiClient {
     required String month,
     required List<Map<String, dynamic>> items,
   }) async {
-    final data = {
+    final data = <String, dynamic>{
       'year_id': yearId,
       'level_id': levelId,
       'month': month,
@@ -518,6 +543,243 @@ class ApiClient {
   Future<FeeReceipt> feeReceipt(String token, int paymentId) async {
     final body = await _get('/fees/payments/$paymentId', token);
     return FeeReceipt.fromJson(body['data'] as Map<String, dynamic>);
+  }
+
+  Future<List<OptionalCourse>> optionalCourses(String token) async {
+    final body = await _get('/courses', token);
+    return (body['data'] as List<dynamic>)
+        .map((item) => OptionalCourse.fromJson(item as Map<String, dynamic>))
+        .toList();
+  }
+
+  Future<void> saveOptionalCourse(
+    String token, {
+    int? id,
+    required String name,
+    String? description,
+    int? durationMonths,
+    String status = 'active',
+  }) async {
+    final data = <String, dynamic>{
+      'name': name,
+      if (description?.isNotEmpty == true) 'description': description,
+      'status': status,
+    };
+    if (durationMonths != null) data['duration_months'] = durationMonths;
+    id == null
+        ? await _post('/courses', token, data)
+        : await _put('/courses/$id', token, data);
+  }
+
+  Future<void> deleteOptionalCourse(String token, int courseId) =>
+      _delete('/courses/$courseId', token);
+
+  Future<List<CourseBatch>> optionalCourseBatches(
+    String token,
+    int courseId,
+  ) async {
+    final body = await _get('/courses/$courseId/batches', token);
+    return (body['data'] as List<dynamic>)
+        .map((item) => CourseBatch.fromJson(item as Map<String, dynamic>))
+        .toList();
+  }
+
+  Future<void> saveOptionalCourseBatch(
+    String token, {
+    required int courseId,
+    required String name,
+    String? schedule,
+    String? room,
+    int? capacity,
+    String? startDate,
+    String? endDate,
+    int? id,
+    String status = 'active',
+  }) async {
+    final data = <String, dynamic>{
+      'name': name,
+      if (schedule?.isNotEmpty == true) 'schedule': schedule,
+      if (room?.isNotEmpty == true) 'room': room,
+      if (startDate?.isNotEmpty == true) 'start_date': startDate,
+      if (endDate?.isNotEmpty == true) 'end_date': endDate,
+      'status': status,
+    };
+    if (capacity != null) data['capacity'] = capacity;
+    id == null
+        ? await _post('/courses/$courseId/batches', token, data)
+        : await _put('/courses/$courseId/batches/$id', token, data);
+  }
+
+  Future<void> deleteOptionalCourseBatch(
+    String token,
+    int courseId,
+    int batchId,
+  ) => _delete('/courses/$courseId/batches/$batchId', token);
+
+  Future<void> saveOptionalCourseFeePlan(
+    String token, {
+    required int courseId,
+    required String feeType,
+    required double amount,
+    String? startsOn,
+    String? endsOn,
+    int? id,
+  }) async {
+    final data = {
+      'fee_type': feeType,
+      'amount': amount,
+      if (startsOn?.isNotEmpty == true) 'starts_on': startsOn,
+      if (endsOn?.isNotEmpty == true) 'ends_on': endsOn,
+    };
+    id == null
+        ? await _post('/courses/$courseId/fee-plans', token, data)
+        : await _put('/courses/$courseId/fee-plans/$id', token, data);
+  }
+
+  Future<void> deleteOptionalCourseFeePlan(
+    String token,
+    int courseId,
+    int planId,
+  ) => _delete('/courses/$courseId/fee-plans/$planId', token);
+
+  Future<List<CourseFeePlan>> optionalCourseFeePlans(
+    String token,
+    int courseId,
+  ) async {
+    final body = await _get('/courses/$courseId/fee-plans', token);
+    return (body['data'] as List<dynamic>)
+        .map((item) => CourseFeePlan.fromJson(item as Map<String, dynamic>))
+        .toList();
+  }
+
+  Future<List<CourseEnrollment>> courseEnrollments(
+    String token, {
+    int? courseId,
+    int? studentId,
+    String? status,
+  }) async {
+    final body = await _get(
+      '/course-enrollments',
+      token,
+      query: {
+        if (courseId != null) 'course_id': courseId.toString(),
+        if (studentId != null) 'student_id': studentId.toString(),
+        if (status?.isNotEmpty == true) 'status': status!,
+      },
+    );
+    return (body['data'] as List<dynamic>)
+        .map((item) => CourseEnrollment.fromJson(item as Map<String, dynamic>))
+        .toList();
+  }
+
+  Future<List<CourseStudentSearchResult>> searchOptionalCourseStudents(
+    String token,
+    String search,
+  ) async {
+    if (search.trim().length < 2) return const [];
+    final body = await _get(
+      '/course-enrollments/students/search',
+      token,
+      query: {'q': search.trim()},
+    );
+    return (body['data'] as List<dynamic>)
+        .map(
+          (item) =>
+              CourseStudentSearchResult.fromJson(item as Map<String, dynamic>),
+        )
+        .toList();
+  }
+
+  Future<void> enrollStudentInCourse(
+    String token, {
+    required int studentId,
+    required int courseId,
+    int? batchId,
+    int? feePlanId,
+    String? enrolledOn,
+  }) async {
+    final data = <String, dynamic>{
+      'student_id': studentId,
+      'course_id': courseId,
+      if (enrolledOn?.isNotEmpty == true) 'enrolled_on': enrolledOn,
+    };
+    if (batchId != null) data['batch_id'] = batchId;
+    if (feePlanId != null) data['fee_plan_id'] = feePlanId;
+    await _post('/course-enrollments', token, data);
+  }
+
+  Future<void> updateCourseEnrollment(
+    String token,
+    int enrollmentId, {
+    required String status,
+    String? completedOn,
+  }) async {
+    await _put('/course-enrollments/$enrollmentId', token, {
+      'status': status,
+      if (completedOn?.isNotEmpty == true) 'completed_on': completedOn,
+    });
+  }
+
+  Future<CourseReport> courseReport(
+    String token, {
+    int? courseId,
+    int? year,
+  }) async {
+    final body = await _get(
+      '/course-invoices/report',
+      token,
+      query: {
+        if (courseId != null) 'course_id': courseId.toString(),
+        if (year != null) 'year': year.toString(),
+      },
+    );
+    return CourseReport.fromJson(body['data'] as Map<String, dynamic>);
+  }
+
+  Future<CourseEnrollmentFees> optionalCourseEnrollmentFees(
+    String token,
+    int enrollmentId, {
+    required int year,
+  }) async {
+    final body = await _get(
+      '/course-enrollments/$enrollmentId/fees',
+      token,
+      query: {'year': year.toString()},
+    );
+    return CourseEnrollmentFees.fromJson(body['data'] as Map<String, dynamic>);
+  }
+
+  Future<CourseCollectionReceipt> collectOptionalCourseFees(
+    String token, {
+    required int enrollmentId,
+    required List<String> periods,
+    required int accountId,
+    required String paymentMethod,
+    String? note,
+  }) async {
+    final body =
+        await _post('/course-enrollments/$enrollmentId/payments', token, {
+          'periods': periods,
+          'account_id': accountId,
+          'payment_method': paymentMethod,
+          if (note?.trim().isNotEmpty == true) 'note': note!.trim(),
+        });
+    return CourseCollectionReceipt.fromJson(
+      body['data'] as Map<String, dynamic>,
+    );
+  }
+
+  Future<CourseCollectionReceipt> optionalCourseReceipt(
+    String token,
+    String reference,
+  ) async {
+    final body = await _get(
+      '/course-payments/receipts/${Uri.encodeComponent(reference)}',
+      token,
+    );
+    return CourseCollectionReceipt.fromJson(
+      body['data'] as Map<String, dynamic>,
+    );
   }
 
   Future<AccountsSummary> accountsSummary(String token) async {
