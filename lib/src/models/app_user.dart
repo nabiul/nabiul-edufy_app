@@ -1,4 +1,11 @@
 class AppUser {
+  static const _optionalCourseAdminRoles = {
+    'developer',
+    'global',
+    'master',
+    'super admin',
+  };
+
   const AppUser({
     required this.id,
     required this.fullName,
@@ -19,6 +26,10 @@ class AppUser {
   final List<String> roles;
   final Map<String, bool> abilities;
 
+  bool get _hasOptionalCourseAdminRole => roles.any(
+    (role) => _optionalCourseAdminRoles.contains(role.trim().toLowerCase()),
+  );
+
   bool get canCollectFees => abilities['collect_fees'] ?? false;
   bool get canCreateDeposit => abilities['create_deposit'] ?? false;
   bool get canCreateWithdrawal => abilities['create_withdrawal'] ?? false;
@@ -30,18 +41,26 @@ class AppUser {
   bool get canEditFeeTemplate => abilities['edit_fee_template'] ?? false;
   bool get canDeleteFeeTemplate => abilities['delete_fee_template'] ?? false;
   bool get canViewOptionalCourses =>
-      abilities['view_optional_courses'] ?? false;
+      _hasOptionalCourseAdminRole ||
+      (abilities['view_optional_courses'] ?? false);
   bool get canCreateOptionalCourse =>
-      abilities['create_optional_course'] ?? false;
-  bool get canEditOptionalCourse => abilities['edit_optional_course'] ?? false;
+      _hasOptionalCourseAdminRole ||
+      (abilities['create_optional_course'] ?? false);
+  bool get canEditOptionalCourse =>
+      _hasOptionalCourseAdminRole ||
+      (abilities['edit_optional_course'] ?? false);
   bool get canDeleteOptionalCourse =>
-      abilities['delete_optional_course'] ?? false;
+      _hasOptionalCourseAdminRole ||
+      (abilities['delete_optional_course'] ?? false);
   bool get canManageOptionalCourseEnrollment =>
-      abilities['manage_optional_course_enrollment'] ?? false;
+      _hasOptionalCourseAdminRole ||
+      (abilities['manage_optional_course_enrollment'] ?? false);
   bool get canCollectOptionalCourseFees =>
-      abilities['collect_optional_course_fees'] ?? false;
+      _hasOptionalCourseAdminRole ||
+      (abilities['collect_optional_course_fees'] ?? false);
   bool get canViewOptionalCourseReport =>
-      abilities['view_optional_course_report'] ?? false;
+      _hasOptionalCourseAdminRole ||
+      (abilities['view_optional_course_report'] ?? false);
   bool get canManageFees =>
       canCreateFeePurpose ||
       canEditFeePurpose ||

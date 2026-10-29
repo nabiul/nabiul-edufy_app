@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../models/academic.dart';
+import '../models/optional_courses.dart';
 import '../services/api_client.dart';
+import 'optional_course_details_screen.dart';
 import 'student_form_screen.dart';
+import 'student_optional_course_enrollment_sheet.dart';
 import 'student_promotion_screen.dart';
 import 'student_transfer_screen.dart';
 import 'attendance_screen.dart';
@@ -24,6 +27,9 @@ class AcademicScreen extends StatefulWidget {
     required this.canPromoteStudent,
     required this.canTransferStudent,
     this.canCollectFees = false,
+    this.canViewOptionalCourses = false,
+    this.canManageOptionalCourseEnrollment = false,
+    this.canCollectOptionalCourseFees = false,
     super.key,
   });
 
@@ -40,6 +46,9 @@ class AcademicScreen extends StatefulWidget {
   final bool canPromoteStudent;
   final bool canTransferStudent;
   final bool canCollectFees;
+  final bool canViewOptionalCourses;
+  final bool canManageOptionalCourseEnrollment;
+  final bool canCollectOptionalCourseFees;
 
   @override
   State<AcademicScreen> createState() => _AcademicScreenState();
@@ -365,7 +374,25 @@ class _AcademicScreenState extends State<AcademicScreen> {
     );
   }
 
+  Future<_StudentProfileData> _loadStudentProfile(int studentId) async {
+    final student = await widget.apiClient.academicStudent(
+      widget.token,
+      studentId,
+    );
+    if (!widget.canViewOptionalCourses &&
+        !widget.canManageOptionalCourseEnrollment &&
+        !widget.canCollectOptionalCourseFees) {
+      return _StudentProfileData(student: student);
+    }
+    final enrollments = await widget.apiClient.courseEnrollments(
+      widget.token,
+      studentId: studentId,
+    );
+    return _StudentProfileData(student: student, enrollments: enrollments);
+  }
+
   void _showStudent(StudentSummary student) {
+    final profile = _loadStudentProfile(student.id);
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -375,8 +402,8 @@ class _AcademicScreenState extends State<AcademicScreen> {
         initialChildSize: .78,
         minChildSize: .5,
         maxChildSize: .94,
-        builder: (context, controller) => FutureBuilder<StudentDetails>(
-          future: widget.apiClient.academicStudent(widget.token, student.id),
+        builder: (context, controller) => FutureBuilder<_StudentProfileData>(
+          future: profile,
           builder: (context, snapshot) {
             if (snapshot.connectionState != ConnectionState.done) {
               return const Center(child: CircularProgressIndicator());
@@ -384,18 +411,58 @@ class _AcademicScreenState extends State<AcademicScreen> {
             if (snapshot.hasError) {
               return Center(child: Text(snapshot.error.toString()));
             }
+            final data = snapshot.requireData;
             return _StudentDetailsView(
-              student: snapshot.requireData,
+              student: data.student,
               controller: controller,
               canEdit: widget.canEditStudent,
               canPromote: widget.canPromoteStudent,
               canTransfer: widget.canTransferStudent,
+              optionalCourseEnrollments:
+                  widget.canViewOptionalCourses ||
+                      widget.canManageOptionalCourseEnrollment ||
+                      widget.canCollectOptionalCourseFees
+                  ? data.enrollments
+                  : null,
+              canManageOptionalCourseEnrollment:
+                  widget.canManageOptionalCourseEnrollment,
+              canCollectOptionalCourseFees: widget.canCollectOptionalCourseFees,
+              onEnrollOptionalCourse: () async {
+                final enrolled = await showStudentOptionalCourseEnrollment(
+                  context: context,
+                  apiClient: widget.apiClient,
+                  token: widget.token,
+                  studentId: data.student.id,
+                  studentName: data.student.name,
+                  activeCourseIds: data.enrollments
+                      .where((item) => item.status == 'active')
+                      .map((item) => item.courseId)
+                      .toSet(),
+                );
+                if (!enrolled || !context.mounted) return;
+                Navigator.pop(context);
+                if (!mounted) return;
+                ScaffoldMessenger.of(this.context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Student enrolled successfully.'),
+                  ),
+                );
+                _showStudent(student);
+              },
+              onCollectOptionalCourseFee: (enrollment) =>
+                  showOptionalCourseFeeCollection(
+                    context: context,
+                    apiClient: widget.apiClient,
+                    token: widget.token,
+                    enrollments: data.enrollments,
+                    initialEnrollment: enrollment,
+                  ),
               onFees: () => showStudentFeeCollection(
                 context: context,
                 apiClient: widget.apiClient,
                 token: widget.token,
-                studentId: snapshot.requireData.id,
-                yearId: snapshot.requireData.cycles.first.yearId,
+                studentId: data.student.id,
+                yearId: data.student.cycles.first.yearId,
                 canCollectFees: widget.canCollectFees,
                 onCollected: () {
                   if (mounted) _loadInitial();
@@ -403,17 +470,17 @@ class _AcademicScreenState extends State<AcademicScreen> {
               ),
               onEdit: () {
                 Navigator.pop(context);
-                _openStudentForm(snapshot.requireData).then((_) {
+                _openStudentForm(data.student).then((_) {
                   if (mounted) _showStudent(student);
                 });
               },
               onPromote: () {
                 Navigator.pop(context);
-                _openPromotion(snapshot.requireData);
+                _openPromotion(data.student);
               },
               onTransfer: () {
                 Navigator.pop(context);
-                _openTransfer(snapshot.requireData);
+                _openTransfer(data.student);
               },
             );
           },
@@ -836,6 +903,16 @@ class _StudentCard extends StatelessWidget {
   }
 }
 
+class _StudentProfileData {
+  const _StudentProfileData({
+    required this.student,
+    this.enrollments = const [],
+  });
+
+  final StudentDetails student;
+  final List<CourseEnrollment> enrollments;
+}
+
 class _StudentDetailsView extends StatelessWidget {
   const _StudentDetailsView({
     required this.student,
@@ -847,6 +924,11 @@ class _StudentDetailsView extends StatelessWidget {
     required this.onPromote,
     required this.onTransfer,
     required this.onFees,
+    required this.optionalCourseEnrollments,
+    required this.canManageOptionalCourseEnrollment,
+    required this.canCollectOptionalCourseFees,
+    required this.onEnrollOptionalCourse,
+    required this.onCollectOptionalCourseFee,
   });
 
   final StudentDetails student;
@@ -858,6 +940,11 @@ class _StudentDetailsView extends StatelessWidget {
   final VoidCallback onPromote;
   final VoidCallback onTransfer;
   final VoidCallback onFees;
+  final List<CourseEnrollment>? optionalCourseEnrollments;
+  final bool canManageOptionalCourseEnrollment;
+  final bool canCollectOptionalCourseFees;
+  final VoidCallback onEnrollOptionalCourse;
+  final ValueChanged<CourseEnrollment> onCollectOptionalCourseFee;
 
   @override
   Widget build(BuildContext context) {
@@ -917,6 +1004,45 @@ class _StudentDetailsView extends StatelessWidget {
                       onTap: onFees,
                     ),
                   ),
+              ],
+            ),
+          ),
+        ],
+        if (optionalCourseEnrollments != null) ...[
+          const SizedBox(height: 14),
+          _StudentSection(
+            title: 'Optional courses',
+            icon: Icons.auto_stories_outlined,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (canManageOptionalCourseEnrollment) ...[
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.tonalIcon(
+                      onPressed: onEnrollOptionalCourse,
+                      icon: const Icon(Icons.person_add_alt_1_rounded),
+                      label: const Text('Enroll in optional course'),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                ],
+                if (optionalCourseEnrollments!.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 8),
+                    child: Text('No optional course enrollment found.'),
+                  )
+                else
+                  ...optionalCourseEnrollments!.indexed.map((entry) {
+                    final enrollment = entry.$2;
+                    return _OptionalCourseEnrollmentCard(
+                      enrollment: enrollment,
+                      showDivider:
+                          entry.$1 < optionalCourseEnrollments!.length - 1,
+                      canCollect: canCollectOptionalCourseFees,
+                      onCollect: () => onCollectOptionalCourseFee(enrollment),
+                    );
+                  }),
               ],
             ),
           ),
@@ -1093,6 +1219,118 @@ class _StudentDetailsView extends StatelessWidget {
             ),
           ),
         ],
+      ],
+    );
+  }
+}
+
+class _OptionalCourseEnrollmentCard extends StatelessWidget {
+  const _OptionalCourseEnrollmentCard({
+    required this.enrollment,
+    required this.showDivider,
+    required this.canCollect,
+    required this.onCollect,
+  });
+
+  final CourseEnrollment enrollment;
+  final bool showDivider;
+  final bool canCollect;
+  final VoidCallback onCollect;
+
+  @override
+  Widget build(BuildContext context) {
+    final plan = enrollment.feePlan;
+    final statusColor = switch (enrollment.status) {
+      'active' => const Color(0xFF087F5B),
+      'completed' => const Color(0xFF3567E9),
+      _ => const Color(0xFFB54708),
+    };
+    final details = <String>[
+      if (enrollment.batchName?.isNotEmpty == true) enrollment.batchName!,
+      if (plan != null)
+        '${plan.feeType == 'one_time' ? 'One time' : 'Monthly'} • ৳${plan.amount.toStringAsFixed(2)}',
+      if (enrollment.enrolledOn?.isNotEmpty == true)
+        'Enrolled ${enrollment.enrolledOn}',
+    ];
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFEEF1FF),
+                  borderRadius: BorderRadius.circular(13),
+                ),
+                child: const Icon(
+                  Icons.menu_book_rounded,
+                  color: Color(0xFF3D5AF1),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            enrollment.courseName,
+                            style: const TextStyle(fontWeight: FontWeight.w800),
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 9,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: statusColor.withValues(alpha: .1),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Text(
+                            enrollment.status,
+                            style: TextStyle(
+                              color: statusColor,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (details.isNotEmpty) ...[
+                      const SizedBox(height: 5),
+                      Text(
+                        details.join('\n'),
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: const Color(0xFF667085),
+                          height: 1.45,
+                        ),
+                      ),
+                    ],
+                    if (canCollect &&
+                        enrollment.status == 'active' &&
+                        plan != null) ...[
+                      const SizedBox(height: 9),
+                      FilledButton.tonalIcon(
+                        onPressed: onCollect,
+                        icon: const Icon(Icons.payments_outlined, size: 18),
+                        label: const Text('Collect course fee'),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (showDivider) const Divider(height: 1),
       ],
     );
   }

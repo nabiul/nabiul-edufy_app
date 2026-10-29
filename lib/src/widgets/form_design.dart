@@ -3,8 +3,8 @@ import 'package:flutter/material.dart';
 Future<T?> showAppFormSheet<T>({
   required BuildContext context,
   required WidgetBuilder builder,
-}) {
-  return showModalBottomSheet<T>(
+}) async {
+  final result = await showModalBottomSheet<T>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
@@ -19,6 +19,12 @@ Future<T?> showAppFormSheet<T>({
       child: builder(sheetContext),
     ),
   );
+
+  // Navigator completes the sheet result before its reverse transition has
+  // fully removed the form widgets. Let that transition finish before callers
+  // dispose controllers created for the sheet.
+  await Future<void>.delayed(const Duration(milliseconds: 250));
+  return result;
 }
 
 class AppFormSheet extends StatelessWidget {

@@ -6,6 +6,69 @@ import '../models/accounts.dart';
 import '../models/optional_courses.dart';
 import '../services/api_client.dart';
 import '../utils/receipt_export.dart';
+import '../widgets/form_design.dart';
+
+Future<void> showOptionalCourseFeeCollection({
+  required BuildContext context,
+  required ApiClient apiClient,
+  required String token,
+  required List<CourseEnrollment> enrollments,
+  CourseEnrollment? initialEnrollment,
+}) async {
+  final messenger = ScaffoldMessenger.of(context);
+  final available = enrollments
+      .where((item) => item.status == 'active' && item.feePlan != null)
+      .toList();
+  if (available.isEmpty) {
+    messenger.showSnackBar(
+      const SnackBar(
+        content: Text('No active enrollment with a fee plan was found.'),
+      ),
+    );
+    return;
+  }
+
+  List<AccountData> accounts;
+  try {
+    accounts = await apiClient.accounts(token);
+  } on ApiException catch (error) {
+    messenger.showSnackBar(SnackBar(content: Text(error.message)));
+    return;
+  }
+  if (!context.mounted) return;
+  if (accounts.isEmpty) {
+    messenger.showSnackBar(
+      const SnackBar(
+        content: Text('Create an account before collecting fees.'),
+      ),
+    );
+    return;
+  }
+
+  await showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    showDragHandle: true,
+    builder: (sheetContext) => DraggableScrollableSheet(
+      expand: false,
+      initialChildSize: .9,
+      minChildSize: .6,
+      maxChildSize: .96,
+      builder: (context, scrollController) => ClipRRect(
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        child: _CourseFeeCollectionScreen(
+          apiClient: apiClient,
+          token: token,
+          enrollments: available,
+          accounts: accounts,
+          initialEnrollment: initialEnrollment,
+          scrollController: scrollController,
+        ),
+      ),
+    ),
+  );
+}
 
 class OptionalCourseDetailsScreen extends StatefulWidget {
   const OptionalCourseDetailsScreen({
@@ -44,7 +107,6 @@ class _OptionalCourseDetailsScreenState
   List<CourseBatch> _batches = const [];
   List<CourseFeePlan> _plans = const [];
   List<CourseEnrollment> _enrollments = const [];
-  List<AccountData> _accounts = const [];
   CourseReport? _report;
 
   @override
@@ -66,7 +128,6 @@ class _OptionalCourseDetailsScreenState
           widget.token,
           courseId: widget.course.id,
         ),
-        widget.apiClient.accounts(widget.token),
       ];
       if (widget.canViewReport) {
         requests.add(
@@ -83,8 +144,7 @@ class _OptionalCourseDetailsScreenState
         _batches = values[0] as List<CourseBatch>;
         _plans = values[1] as List<CourseFeePlan>;
         _enrollments = values[2] as List<CourseEnrollment>;
-        _accounts = values[3] as List<AccountData>;
-        _report = widget.canViewReport ? values[4] as CourseReport : null;
+        _report = widget.canViewReport ? values[3] as CourseReport : null;
       });
     } on ApiException catch (error) {
       if (mounted) setState(() => _error = error.message);
@@ -138,59 +198,117 @@ class _OptionalCourseDetailsScreenState
     final capacity = TextEditingController(
       text: existing?.capacity?.toString(),
     );
-    final changed = await showDialog<bool>(
+    var saving = false;
+    String? batchError;
+    final changed = await showAppFormSheet<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(existing == null ? 'Add batch' : 'Edit batch'),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _field(name, 'Batch name'),
-              _field(schedule, 'Schedule'),
-              _field(room, 'Room'),
-              _field(capacity, 'Capacity', number: true),
-            ],
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (context, setSheetState) => AppFormSheet(
+          title: FormDialogHeader(
+            title: existing == null ? 'Add batch' : 'Edit batch',
+            subtitle: 'Configure the batch schedule, room and capacity.',
+            icon: Icons.group_work_outlined,
           ),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _field(name, 'Batch name'),
+                _field(schedule, 'Schedule'),
+                _field(room, 'Room'),
+                _field(capacity, 'Capacity', number: true),
+                if (batchError != null) ...[
+                  const SizedBox(height: 12),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      batchError!,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: saving
+                  ? null
+                  : () => Navigator.pop(sheetContext, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: saving
+                  ? null
+                  : () async {
+                      final batchName = name.text.trim();
+                      final capacityText = capacity.text.trim();
+                      final capacityValue = capacityText.isEmpty
+                          ? null
+                          : int.tryParse(capacityText);
+                      if (batchName.isEmpty) {
+                        setSheetState(() => batchError = 'Enter a batch name.');
+                        return;
+                      }
+                      if (capacityText.isNotEmpty &&
+                          (capacityValue == null || capacityValue < 1)) {
+                        setSheetState(
+                          () => batchError =
+                              'Capacity must be a positive whole number.',
+                        );
+                        return;
+                      }
+                      setSheetState(() {
+                        saving = true;
+                        batchError = null;
+                      });
+                      try {
+                        await widget.apiClient.saveOptionalCourseBatch(
+                          widget.token,
+                          courseId: widget.course.id,
+                          name: batchName,
+                          schedule: schedule.text.trim(),
+                          room: room.text.trim(),
+                          capacity: capacityValue,
+                          id: existing?.id,
+                          status: existing?.status ?? 'active',
+                        );
+                        if (sheetContext.mounted) {
+                          Navigator.pop(sheetContext, true);
+                        }
+                      } on ApiException catch (error) {
+                        if (sheetContext.mounted) {
+                          setSheetState(() {
+                            saving = false;
+                            batchError = error.message;
+                          });
+                        }
+                      } catch (_) {
+                        if (sheetContext.mounted) {
+                          setSheetState(() {
+                            saving = false;
+                            batchError = 'The batch could not be saved.';
+                          });
+                        }
+                      }
+                    },
+              child: Text(saving ? 'Saving…' : 'Save'),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () async {
-              if (name.text.trim().isEmpty) {
-                _message('Enter a batch name.');
-                return;
-              }
-              final ok = await _submit(
-                () => widget.apiClient.saveOptionalCourseBatch(
-                  widget.token,
-                  courseId: widget.course.id,
-                  name: name.text.trim(),
-                  schedule: schedule.text.trim(),
-                  room: room.text.trim(),
-                  capacity: int.tryParse(capacity.text.trim()),
-                  id: existing?.id,
-                  status: existing?.status ?? 'active',
-                ),
-                existing == null ? 'Batch created.' : 'Batch updated.',
-              );
-              if (ok && dialogContext.mounted) {
-                Navigator.pop(dialogContext, true);
-              }
-            },
-            child: const Text('Save'),
-          ),
-        ],
       ),
     );
     name.dispose();
     schedule.dispose();
     room.dispose();
     capacity.dispose();
-    if (changed == true) _load();
+    if (changed == true) {
+      _message(existing == null ? 'Batch created.' : 'Batch updated.');
+      _load();
+    }
   }
 
   Future<void> _addPlan([CourseFeePlan? existing]) async {
@@ -198,31 +316,40 @@ class _OptionalCourseDetailsScreenState
       text: existing?.amount.toStringAsFixed(2),
     );
     var type = existing?.feeType ?? 'monthly';
-    final changed = await showDialog<bool>(
+    final changed = await showAppFormSheet<bool>(
       context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: Text(existing == null ? 'Add fee plan' : 'Edit fee plan'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              DropdownButtonFormField<String>(
-                initialValue: type,
-                decoration: const InputDecoration(labelText: 'Fee type'),
-                items: const [
-                  DropdownMenuItem(value: 'monthly', child: Text('Monthly')),
-                  DropdownMenuItem(value: 'one_time', child: Text('One time')),
-                ],
-                onChanged: (value) =>
-                    setDialogState(() => type = value ?? 'monthly'),
-              ),
-              const SizedBox(height: 12),
-              _field(amount, 'Amount', decimal: true),
-            ],
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (context, setSheetState) => AppFormSheet(
+          title: FormDialogHeader(
+            title: existing == null ? 'Add fee plan' : 'Edit fee plan',
+            subtitle: 'Choose monthly or one-time billing and set the amount.',
+            icon: Icons.payments_outlined,
+          ),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                DropdownButtonFormField<String>(
+                  initialValue: type,
+                  decoration: const InputDecoration(labelText: 'Fee type'),
+                  items: const [
+                    DropdownMenuItem(value: 'monthly', child: Text('Monthly')),
+                    DropdownMenuItem(
+                      value: 'one_time',
+                      child: Text('One time'),
+                    ),
+                  ],
+                  onChanged: (value) =>
+                      setSheetState(() => type = value ?? 'monthly'),
+                ),
+                const SizedBox(height: 12),
+                _field(amount, 'Amount', decimal: true),
+              ],
+            ),
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(dialogContext, false),
+              onPressed: () => Navigator.pop(sheetContext, false),
               child: const Text('Cancel'),
             ),
             FilledButton(
@@ -242,8 +369,8 @@ class _OptionalCourseDetailsScreenState
                   ),
                   existing == null ? 'Fee plan created.' : 'Fee plan updated.',
                 );
-                if (ok && dialogContext.mounted) {
-                  Navigator.pop(dialogContext, true);
+                if (ok && sheetContext.mounted) {
+                  Navigator.pop(sheetContext, true);
                 }
               },
               child: const Text('Save'),
@@ -261,7 +388,7 @@ class _OptionalCourseDetailsScreenState
       _message('Create a fee plan before enrolling a student.');
       return;
     }
-    final changed = await showDialog<bool>(
+    final changed = await showAppFormSheet<bool>(
       context: context,
       builder: (_) => _EnrollmentDialog(
         apiClient: widget.apiClient,
@@ -279,27 +406,12 @@ class _OptionalCourseDetailsScreenState
   }
 
   Future<void> _collect([CourseEnrollment? enrollment]) async {
-    final available = _enrollments
-        .where((item) => item.status == 'active' && item.feePlan != null)
-        .toList();
-    if (available.isEmpty) {
-      _message('No active enrollment with a fee plan was found.');
-      return;
-    }
-    if (_accounts.isEmpty) {
-      _message('Create an account before collecting fees.');
-      return;
-    }
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => _CourseFeeCollectionScreen(
-          apiClient: widget.apiClient,
-          token: widget.token,
-          enrollments: available,
-          accounts: _accounts,
-          initialEnrollment: enrollment,
-        ),
-      ),
+    await showOptionalCourseFeeCollection(
+      context: context,
+      apiClient: widget.apiClient,
+      token: widget.token,
+      enrollments: _enrollments,
+      initialEnrollment: enrollment,
     );
     _load();
   }
@@ -370,7 +482,12 @@ class _OptionalCourseDetailsScreenState
     length: 3,
     child: Scaffold(
       appBar: AppBar(
-        title: Text(widget.course.name),
+        surfaceTintColor: Colors.transparent,
+        title: Text(
+          widget.course.name,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
         actions: [
           IconButton(
             tooltip: 'Refresh',
@@ -378,11 +495,32 @@ class _OptionalCourseDetailsScreenState
             icon: const Icon(Icons.refresh_rounded),
           ),
         ],
-        bottom: const TabBar(
+        bottom: TabBar(
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          dividerColor: Colors.transparent,
+          labelColor: Theme.of(context).colorScheme.primary,
+          unselectedLabelColor: const Color(0xFF667085),
+          indicatorSize: TabBarIndicatorSize.tab,
+          indicator: BoxDecoration(
+            color: const Color(0xFFEEF1FF),
+            borderRadius: BorderRadius.circular(14),
+          ),
           tabs: [
-            Tab(text: 'Setup'),
-            Tab(text: 'Students'),
-            Tab(text: 'Report'),
+            const Tab(
+              child: _DetailTabLabel(icon: Icons.tune_rounded, label: 'Setup'),
+            ),
+            const Tab(
+              child: _DetailTabLabel(
+                icon: Icons.groups_2_outlined,
+                label: 'Students',
+              ),
+            ),
+            const Tab(
+              child: _DetailTabLabel(
+                icon: Icons.insights_outlined,
+                label: 'Report',
+              ),
+            ),
           ],
         ),
       ),
@@ -501,7 +639,10 @@ class _OptionalCourseDetailsScreenState
                           if (value == 'delete') _deleteBatch(batch);
                         },
                         itemBuilder: (_) => [
-                          if (widget.canManageEnrollment)
+                          if (widget.canManageEnrollment &&
+                              batch.status == 'active' &&
+                              (batch.capacity == null ||
+                                  batch.enrollmentCount < batch.capacity!))
                             const PopupMenuItem(
                               value: 'enroll',
                               child: Text('Enroll student'),
@@ -556,64 +697,21 @@ class _OptionalCourseDetailsScreenState
           ),
           const SizedBox(height: 22),
         ],
+        if (_enrollments.isNotEmpty) ...[
+          _EnrollmentOverview(enrollments: _enrollments),
+          const SizedBox(height: 22),
+        ],
         _heading('Enrollments', _enrollments.length),
         if (_enrollments.isEmpty)
           const _EmptyCard('No students enrolled.')
         else
           ..._enrollments.map(
-            (item) => Card(
-              child: ListTile(
-                leading: CircleAvatar(
-                  child: Text(
-                    item.studentName.isEmpty
-                        ? '?'
-                        : item.studentName[0].toUpperCase(),
-                  ),
-                ),
-                title: Text(item.studentName),
-                subtitle: Text(
-                  [
-                    if (item.registrationNo.isNotEmpty) item.registrationNo,
-                    if (item.batchName?.isNotEmpty == true) item.batchName!,
-                    if (item.feePlan != null)
-                      '${_type(item.feePlan!.feeType)} ${_money(item.feePlan!.amount)}',
-                    item.status,
-                  ].join(' • '),
-                ),
-                trailing: widget.canManageEnrollment || widget.canCollectFees
-                    ? PopupMenuButton<String>(
-                        onSelected: (value) {
-                          if (value == 'collect') _collect(item);
-                          if (value.startsWith('status:')) {
-                            _setEnrollmentStatus(item, value.substring(7));
-                          }
-                        },
-                        itemBuilder: (_) => [
-                          if (widget.canCollectFees &&
-                              item.status == 'active' &&
-                              item.feePlan != null)
-                            const PopupMenuItem(
-                              value: 'collect',
-                              child: Text('Collect fee'),
-                            ),
-                          if (widget.canManageEnrollment) ...[
-                            const PopupMenuItem(
-                              value: 'status:active',
-                              child: Text('Mark active'),
-                            ),
-                            const PopupMenuItem(
-                              value: 'status:completed',
-                              child: Text('Mark completed'),
-                            ),
-                            const PopupMenuItem(
-                              value: 'status:cancelled',
-                              child: Text('Cancel enrollment'),
-                            ),
-                          ],
-                        ],
-                      )
-                    : null,
-              ),
+            (item) => _CourseEnrollmentCard(
+              enrollment: item,
+              canManage: widget.canManageEnrollment,
+              canCollect: widget.canCollectFees,
+              onCollect: () => _collect(item),
+              onStatusChanged: (status) => _setEnrollmentStatus(item, status),
             ),
           ),
       ],
@@ -699,35 +797,108 @@ class _OptionalCourseDetailsScreenState
     ),
   );
 
-  Widget _courseHeader() => Card(
-    color: Theme.of(context).colorScheme.primaryContainer,
-    child: Padding(
-      padding: const EdgeInsets.all(18),
-      child: Row(
-        children: [
-          Icon(
-            Icons.auto_stories_rounded,
-            size: 34,
-            color: Theme.of(context).colorScheme.onPrimaryContainer,
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  widget.course.name,
-                  style: Theme.of(
-                    context,
-                  ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
-                ),
-                if (widget.course.description?.isNotEmpty == true)
-                  Text(widget.course.description!),
-              ],
-            ),
-          ),
-        ],
+  Widget _courseHeader() => Container(
+    clipBehavior: Clip.antiAlias,
+    decoration: BoxDecoration(
+      gradient: const LinearGradient(
+        colors: [Color(0xFF172C73), Color(0xFF4A67E8)],
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
       ),
+      borderRadius: BorderRadius.circular(26),
+      boxShadow: const [
+        BoxShadow(
+          color: Color(0x243D5AF1),
+          blurRadius: 22,
+          offset: Offset(0, 10),
+        ),
+      ],
+    ),
+    child: Stack(
+      children: [
+        Positioned(
+          right: -25,
+          top: -28,
+          child: Icon(
+            Icons.auto_stories_rounded,
+            size: 150,
+            color: Colors.white.withValues(alpha: .07),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    width: 50,
+                    height: 50,
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: .14),
+                      borderRadius: BorderRadius.circular(17),
+                    ),
+                    child: const Icon(
+                      Icons.menu_book_rounded,
+                      color: Colors.white,
+                    ),
+                  ),
+                  const SizedBox(width: 13),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          widget.course.name,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 21,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                        if (widget.course.description?.isNotEmpty == true) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            widget.course.description!,
+                            style: const TextStyle(
+                              color: Color(0xFFDDE5FF),
+                              height: 1.35,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 18),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  _CourseHeaderStat(
+                    icon: Icons.groups_2_outlined,
+                    value: '${_batches.length}',
+                    label: 'Batches',
+                  ),
+                  _CourseHeaderStat(
+                    icon: Icons.person_outline_rounded,
+                    value: '${_enrollments.length}',
+                    label: 'Students',
+                  ),
+                  _CourseHeaderStat(
+                    icon: Icons.payments_outlined,
+                    value: '${_plans.length}',
+                    label: 'Plans',
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ],
     ),
   );
 
@@ -772,6 +943,432 @@ class _OptionalCourseDetailsScreenState
   );
 }
 
+class _DetailTabLabel extends StatelessWidget {
+  const _DetailTabLabel({required this.icon, required this.label});
+
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisAlignment: MainAxisAlignment.center,
+    children: [
+      Icon(icon, size: 17),
+      const SizedBox(width: 5),
+      Flexible(
+        child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+      ),
+    ],
+  );
+}
+
+class _CourseHeaderStat extends StatelessWidget {
+  const _CourseHeaderStat({
+    required this.icon,
+    required this.value,
+    required this.label,
+  });
+
+  final IconData icon;
+  final String value;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+    decoration: BoxDecoration(
+      color: Colors.white.withValues(alpha: .12),
+      borderRadius: BorderRadius.circular(14),
+      border: Border.all(color: Colors.white.withValues(alpha: .1)),
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, color: Colors.white, size: 17),
+        const SizedBox(width: 7),
+        Text(
+          value,
+          style: const TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.w900,
+          ),
+        ),
+        const SizedBox(width: 4),
+        Text(label, style: const TextStyle(color: Color(0xFFDDE5FF))),
+      ],
+    ),
+  );
+}
+
+class _EnrollmentOverview extends StatelessWidget {
+  const _EnrollmentOverview({required this.enrollments});
+
+  final List<CourseEnrollment> enrollments;
+
+  @override
+  Widget build(BuildContext context) {
+    final active = enrollments.where((item) => item.status == 'active').length;
+    final completed = enrollments
+        .where((item) => item.status == 'completed')
+        .length;
+    final cancelled = enrollments
+        .where((item) => item.status == 'cancelled')
+        .length;
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFFF4F6FF), Color(0xFFF9FAFD)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0xFFDDE4F4)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Row(
+            children: [
+              Icon(
+                Icons.people_alt_outlined,
+                size: 19,
+                color: Color(0xFF3D5AF1),
+              ),
+              SizedBox(width: 7),
+              Expanded(
+                child: Text(
+                  'Student overview',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 9),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              _EnrollmentCount(
+                label: 'Total',
+                value: enrollments.length,
+                color: const Color(0xFF3D5AF1),
+              ),
+              _EnrollmentCount(
+                label: 'Active',
+                value: active,
+                color: const Color(0xFF087F5B),
+              ),
+              _EnrollmentCount(
+                label: 'Completed',
+                value: completed,
+                color: const Color(0xFF3567E9),
+              ),
+              if (cancelled > 0)
+                _EnrollmentCount(
+                  label: 'Cancelled',
+                  value: cancelled,
+                  color: const Color(0xFFB54708),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _EnrollmentCount extends StatelessWidget {
+  const _EnrollmentCount({
+    required this.label,
+    required this.value,
+    required this.color,
+  });
+
+  final String label;
+  final int value;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+    decoration: BoxDecoration(
+      color: color.withValues(alpha: .08),
+      borderRadius: BorderRadius.circular(11),
+    ),
+    child: Text.rich(
+      TextSpan(
+        children: [
+          TextSpan(
+            text: '$value  ',
+            style: TextStyle(color: color, fontWeight: FontWeight.w900),
+          ),
+          TextSpan(
+            text: label,
+            style: const TextStyle(
+              color: Color(0xFF667085),
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+class _CourseEnrollmentCard extends StatelessWidget {
+  const _CourseEnrollmentCard({
+    required this.enrollment,
+    required this.canManage,
+    required this.canCollect,
+    required this.onCollect,
+    required this.onStatusChanged,
+  });
+
+  final CourseEnrollment enrollment;
+  final bool canManage;
+  final bool canCollect;
+  final VoidCallback onCollect;
+  final ValueChanged<String> onStatusChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final plan = enrollment.feePlan;
+    final canCollectThis =
+        canCollect && enrollment.status == 'active' && plan != null;
+    final statusColor = switch (enrollment.status) {
+      'active' => const Color(0xFF087F5B),
+      'completed' => const Color(0xFF3567E9),
+      _ => const Color(0xFFB54708),
+    };
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0xFFE3E9F2)),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x09172033),
+            blurRadius: 18,
+            offset: Offset(0, 7),
+          ),
+        ],
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFF3D5AF1), Color(0xFF7186F3)],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                    borderRadius: BorderRadius.circular(13),
+                  ),
+                  child: Text(
+                    enrollment.studentName.isEmpty
+                        ? '?'
+                        : enrollment.studentName[0].toUpperCase(),
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        enrollment.studentName,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                      if (enrollment.registrationNo.isNotEmpty) ...[
+                        const SizedBox(height: 3),
+                        Text(
+                          enrollment.registrationNo,
+                          style: const TextStyle(
+                            color: Color(0xFF667085),
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 7,
+                        runSpacing: 6,
+                        children: [
+                          _EnrollmentTag(
+                            icon: Icons.circle,
+                            label: _type(enrollment.status),
+                            color: statusColor,
+                          ),
+                          if (enrollment.batchName?.isNotEmpty == true)
+                            _EnrollmentTag(
+                              icon: Icons.groups_2_outlined,
+                              label: enrollment.batchName!,
+                              color: const Color(0xFF3D5AF1),
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                if (canManage)
+                  PopupMenuButton<String>(
+                    tooltip: 'Enrollment status',
+                    onSelected: onStatusChanged,
+                    itemBuilder: (_) => [
+                      if (enrollment.status != 'active')
+                        const PopupMenuItem(
+                          value: 'active',
+                          child: Text('Mark active'),
+                        ),
+                      if (enrollment.status != 'completed')
+                        const PopupMenuItem(
+                          value: 'completed',
+                          child: Text('Mark completed'),
+                        ),
+                      if (enrollment.status != 'cancelled')
+                        const PopupMenuItem(
+                          value: 'cancelled',
+                          child: Text('Cancel enrollment'),
+                        ),
+                    ],
+                  ),
+              ],
+            ),
+            const SizedBox(height: 9),
+            const Divider(),
+            const SizedBox(height: 9),
+            Row(
+              children: [
+                Icon(
+                  plan == null
+                      ? Icons.info_outline_rounded
+                      : Icons.payments_outlined,
+                  size: 18,
+                  color: plan == null
+                      ? const Color(0xFFB54708)
+                      : const Color(0xFF087F5B),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        plan == null
+                            ? 'No fee plan assigned'
+                            : '${_type(plan.feeType)} • ${_money(plan.amount)}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: plan == null
+                              ? const Color(0xFFB54708)
+                              : const Color(0xFF087F5B),
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      if (enrollment.enrolledOn?.isNotEmpty == true)
+                        Text(
+                          'Enrolled ${enrollment.enrolledOn}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Color(0xFF667085),
+                            fontSize: 10,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                if (canCollectThis) ...[
+                  const SizedBox(width: 8),
+                  FilledButton.tonalIcon(
+                    style: FilledButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 8,
+                      ),
+                      visualDensity: VisualDensity.compact,
+                    ),
+                    onPressed: onCollect,
+                    icon: const Icon(Icons.point_of_sale_outlined, size: 16),
+                    label: const Text('Collect'),
+                  ),
+                ],
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _EnrollmentTag extends StatelessWidget {
+  const _EnrollmentTag({
+    required this.icon,
+    required this.label,
+    required this.color,
+  });
+
+  final IconData icon;
+  final String label;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+    decoration: BoxDecoration(
+      color: color.withValues(alpha: .08),
+      borderRadius: BorderRadius.circular(20),
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: icon == Icons.circle ? 7 : 14, color: color),
+        const SizedBox(width: 5),
+        Flexible(
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: color,
+              fontSize: 11,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
 class _EnrollmentDialog extends StatefulWidget {
   const _EnrollmentDialog({
     required this.apiClient,
@@ -807,7 +1404,13 @@ class _EnrollmentDialogState extends State<_EnrollmentDialog> {
   @override
   void initState() {
     super.initState();
-    _batchId = widget.initialBatch?.id;
+    final initialBatch = widget.initialBatch;
+    _batchId =
+        initialBatch?.status == 'active' &&
+            (initialBatch?.capacity == null ||
+                initialBatch!.enrollmentCount < initialBatch.capacity!)
+        ? initialBatch!.id
+        : null;
     _planId = widget.plans.isEmpty ? null : widget.plans.first.id;
   }
 
@@ -877,8 +1480,12 @@ class _EnrollmentDialogState extends State<_EnrollmentDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Enroll student'),
+  Widget build(BuildContext context) => AppFormSheet(
+    title: const FormDialogHeader(
+      title: 'Enroll student',
+      subtitle: 'Find a student, then select the batch and fee plan.',
+      icon: Icons.person_add_alt_1_outlined,
+    ),
     content: SizedBox(
       width: 480,
       child: SingleChildScrollView(
@@ -1012,6 +1619,7 @@ class _CourseFeeCollectionScreen extends StatefulWidget {
     required this.token,
     required this.enrollments,
     required this.accounts,
+    required this.scrollController,
     this.initialEnrollment,
   });
 
@@ -1019,6 +1627,7 @@ class _CourseFeeCollectionScreen extends StatefulWidget {
   final String token;
   final List<CourseEnrollment> enrollments;
   final List<AccountData> accounts;
+  final ScrollController scrollController;
   final CourseEnrollment? initialEnrollment;
 
   @override
@@ -1197,6 +1806,7 @@ class _CourseFeeCollectionScreenState
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Collect optional course fee')),
     body: ListView(
+      controller: widget.scrollController,
       padding: const EdgeInsets.all(16),
       children: [
         DropdownButtonFormField<int>(
@@ -1208,7 +1818,7 @@ class _CourseFeeCollectionScreenState
                 (item) => DropdownMenuItem(
                   value: item.id,
                   child: Text(
-                    '${item.studentName} (${item.registrationNo})',
+                    '${item.studentName} • ${item.courseName} (${item.registrationNo})',
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),

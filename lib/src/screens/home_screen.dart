@@ -102,33 +102,7 @@ class _HomeScreenState extends State<HomeScreen> {
       appBar: AppBar(
         toolbarHeight: 72,
         titleSpacing: 20,
-        title: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Image.asset(
-              'assets/branding/edusol-logo.png',
-              width: 104,
-              fit: BoxFit.contain,
-            ),
-            const SizedBox(width: 12),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  'ADMIN WORKSPACE',
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: Theme.of(context).colorScheme.primary,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 1.2,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(titles[_tabIndex]),
-              ],
-            ),
-          ],
-        ),
+        title: _AppHeaderTitle(title: titles[_tabIndex], loading: _loading),
         actions: [
           IconButton(
             tooltip: 'Refresh',
@@ -304,6 +278,10 @@ class _HomeScreenState extends State<HomeScreen> {
         canPromoteStudent: _user!.canPromoteStudent,
         canTransferStudent: _user!.canTransferStudent,
         canCollectFees: _user!.canCollectFees,
+        canViewOptionalCourses: _user!.canViewOptionalCourses,
+        canManageOptionalCourseEnrollment:
+            _user!.canManageOptionalCourseEnrollment,
+        canCollectOptionalCourseFees: _user!.canCollectOptionalCourseFees,
       ),
       3 => FeesScreen(
         apiClient: widget.apiClient,
@@ -348,6 +326,72 @@ class _HomeScreenState extends State<HomeScreen> {
       _ => _ProfileTab(user: _user!, onLogout: _logout),
     };
   }
+}
+
+class _AppHeaderTitle extends StatelessWidget {
+  const _AppHeaderTitle({required this.title, required this.loading});
+
+  final String title;
+  final bool loading;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final showLogo = constraints.maxWidth >= 285;
+      final showWorkspaceLabel = constraints.maxWidth >= 170;
+      return Row(
+        children: [
+          if (showLogo) ...[
+            Image.asset(
+              'assets/branding/edusol-logo.png',
+              width: 104,
+              fit: BoxFit.contain,
+            ),
+            const SizedBox(width: 12),
+          ],
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (showWorkspaceLabel) ...[
+                  Text(
+                    'ADMIN WORKSPACE',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      color: Theme.of(context).colorScheme.primary,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 1.2,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                ],
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    if (loading) ...[
+                      const SizedBox(width: 8),
+                      const SizedBox.square(
+                        dimension: 14,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                    ],
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      );
+    },
+  );
 }
 
 class _DashboardTab extends StatelessWidget {
@@ -446,12 +490,24 @@ class _DashboardTab extends StatelessWidget {
           const SizedBox(height: 26),
           Row(
             children: [
-              Text('Workspace', style: Theme.of(context).textTheme.titleLarge),
-              const Spacer(),
-              Text(
-                'Quick access',
-                style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                  color: Theme.of(context).colorScheme.primary,
+              Expanded(
+                child: Text(
+                  'Workspace',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  'Quick access',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.end,
+                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
                 ),
               ),
             ],

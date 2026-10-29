@@ -2,11 +2,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nabiul_edufy_app/src/models/app_user.dart';
 
 void main() {
-  AppUser userWith(Map<String, bool> abilities) => AppUser.fromJson({
+  AppUser userWith(
+    Map<String, bool> abilities, {
+    List<String> roles = const [],
+  }) => AppUser.fromJson({
     'id': 1,
     'full_name': 'Permission User',
     'username': 'permission-user',
-    'roles': <String>[],
+    'roles': roles,
     'abilities': abilities,
   });
 
@@ -42,4 +45,18 @@ void main() {
     expect(user.canCollectOptionalCourseFees, isTrue);
     expect(user.canViewOptionalCourseReport, isTrue);
   });
+
+  for (final role in ['developer', 'global', 'master', 'super admin']) {
+    test('$role role receives all optional course access in the app', () {
+      final user = userWith(const {}, roles: [role]);
+
+      expect(user.canViewOptionalCourses, isTrue);
+      expect(user.canCreateOptionalCourse, isTrue);
+      expect(user.canEditOptionalCourse, isTrue);
+      expect(user.canDeleteOptionalCourse, isTrue);
+      expect(user.canManageOptionalCourseEnrollment, isTrue);
+      expect(user.canCollectOptionalCourseFees, isTrue);
+      expect(user.canViewOptionalCourseReport, isTrue);
+    });
+  }
 }
