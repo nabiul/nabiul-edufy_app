@@ -8,5 +8,13 @@ void main() {
     ApiConfig.setBaseUrl(' http://192.168.1.20/nabiul-edufy/api/v1/ ');
 
     expect(ApiConfig.baseUrl, 'http://192.168.1.20/nabiul-edufy/api/v1');
+    expect(ApiConfig.serverUrl, 'http://192.168.1.20/nabiul-edufy');
+  });
+
+  test('website URL automatically gets the API path', () {
+    ApiConfig.setBaseUrl('https://edusolbd.com');
+
+    expect(ApiConfig.baseUrl, 'https://edusolbd.com/api/v1');
+    expect(ApiConfig.serverUrl, 'https://edusolbd.com');
   });
 }

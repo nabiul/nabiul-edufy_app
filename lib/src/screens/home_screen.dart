@@ -8,6 +8,8 @@ import 'accounts_screen.dart';
 import 'fees_screen.dart';
 import 'enquiries_screen.dart';
 import 'optional_courses_screen.dart';
+import 'portal_screen.dart';
+import '../widgets/user_avatar.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({
@@ -31,6 +33,7 @@ class _HomeScreenState extends State<HomeScreen> {
   String? _error;
   AppUser? _user;
   DashboardData? _dashboard;
+  Map<String, dynamic>? _portalDashboard;
 
   @override
   void initState() {
@@ -44,14 +47,24 @@ class _HomeScreenState extends State<HomeScreen> {
       _error = null;
     });
     try {
-      final results = await Future.wait<dynamic>([
-        widget.apiClient.me(widget.token),
-        widget.apiClient.dashboard(widget.token),
-      ]);
+      final user = await widget.apiClient.me(widget.token);
+      if (user.isPortalUser) {
+        final portal = await widget.apiClient.portalDashboard(widget.token);
+        if (!mounted) return;
+        setState(() {
+          _user = user;
+          _portalDashboard = portal;
+          _dashboard = null;
+          _tabIndex = 0;
+        });
+        return;
+      }
+      final dashboard = await widget.apiClient.dashboard(widget.token);
       if (!mounted) return;
       setState(() {
-        _user = results[0] as AppUser;
-        _dashboard = results[1] as DashboardData;
+        _user = user;
+        _dashboard = dashboard;
+        _portalDashboard = null;
         if (!_visibleTabs.contains(_tabIndex)) {
           _tabIndex = 0;
         }
@@ -107,150 +120,149 @@ class _HomeScreenState extends State<HomeScreen> {
               child: InkWell(
                 borderRadius: BorderRadius.circular(14),
                 onTap: () => setState(() => _tabIndex = 6),
-                child: CircleAvatar(
-                  radius: 19,
-                  backgroundColor: Theme.of(
-                    context,
-                  ).colorScheme.primaryContainer,
+                child: UserAvatar(user: _user!, radius: 19),
+              ),
+            ),
+        ],
+      ),
+      drawer: _user?.isPortalUser == true
+          ? null
+          : NavigationDrawer(
+              selectedIndex: selectedNavigationIndex < 0
+                  ? 0
+                  : selectedNavigationIndex,
+              onDestinationSelected: (index) {
+                Navigator.of(context).pop();
+                setState(() => _tabIndex = visibleTabs[index]);
+              },
+              children: [
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(28, 22, 16, 12),
                   child: Text(
-                    _user!.fullName.isEmpty
-                        ? '?'
-                        : _user!.fullName[0].toUpperCase(),
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.onPrimaryContainer,
-                      fontWeight: FontWeight.w800,
-                    ),
+                    'EDUSOL MENU',
+                    style: TextStyle(fontWeight: FontWeight.w800),
                   ),
                 ),
-              ),
+                const NavigationDrawerDestination(
+                  icon: Icon(Icons.grid_view_outlined),
+                  selectedIcon: Icon(Icons.grid_view_rounded),
+                  label: Text('Dashboard'),
+                ),
+                if (_user?.canViewAcademic == true)
+                  const NavigationDrawerDestination(
+                    icon: Icon(Icons.school_outlined),
+                    selectedIcon: Icon(Icons.school_rounded),
+                    label: Text('Academic'),
+                  ),
+                if (_user?.canViewEnquiries == true)
+                  const NavigationDrawerDestination(
+                    icon: Icon(Icons.phone_in_talk_outlined),
+                    selectedIcon: Icon(Icons.phone_in_talk_rounded),
+                    label: Text('Enquiries'),
+                  ),
+                if (_user?.canViewFees == true)
+                  const NavigationDrawerDestination(
+                    icon: Icon(Icons.receipt_long_outlined),
+                    selectedIcon: Icon(Icons.receipt_long_rounded),
+                    label: Text('Fees'),
+                  ),
+                if (_user?.canViewOptionalCourses == true)
+                  const NavigationDrawerDestination(
+                    icon: Icon(Icons.auto_stories_outlined),
+                    selectedIcon: Icon(Icons.auto_stories_rounded),
+                    label: Text('Optional Courses'),
+                  ),
+                if (_user?.canViewAccounts == true)
+                  const NavigationDrawerDestination(
+                    icon: Icon(Icons.account_balance_outlined),
+                    selectedIcon: Icon(Icons.account_balance_rounded),
+                    label: Text('Accounts'),
+                  ),
+                const NavigationDrawerDestination(
+                  icon: Icon(Icons.person_outline_rounded),
+                  selectedIcon: Icon(Icons.person_rounded),
+                  label: Text('Profile'),
+                ),
+              ],
             ),
-        ],
-      ),
-      drawer: NavigationDrawer(
-        selectedIndex: selectedNavigationIndex < 0
-            ? 0
-            : selectedNavigationIndex,
-        onDestinationSelected: (index) {
-          Navigator.of(context).pop();
-          setState(() => _tabIndex = visibleTabs[index]);
-        },
-        children: [
-          const Padding(
-            padding: EdgeInsets.fromLTRB(28, 22, 16, 12),
-            child: Text(
-              'EDUSOL MENU',
-              style: TextStyle(fontWeight: FontWeight.w800),
-            ),
-          ),
-          const NavigationDrawerDestination(
-            icon: Icon(Icons.grid_view_outlined),
-            selectedIcon: Icon(Icons.grid_view_rounded),
-            label: Text('Dashboard'),
-          ),
-          if (_user?.canViewAcademic == true)
-            const NavigationDrawerDestination(
-              icon: Icon(Icons.school_outlined),
-              selectedIcon: Icon(Icons.school_rounded),
-              label: Text('Academic'),
-            ),
-          if (_user?.canViewEnquiries == true)
-            const NavigationDrawerDestination(
-              icon: Icon(Icons.phone_in_talk_outlined),
-              selectedIcon: Icon(Icons.phone_in_talk_rounded),
-              label: Text('Enquiries'),
-            ),
-          if (_user?.canViewFees == true)
-            const NavigationDrawerDestination(
-              icon: Icon(Icons.receipt_long_outlined),
-              selectedIcon: Icon(Icons.receipt_long_rounded),
-              label: Text('Fees'),
-            ),
-          if (_user?.canViewOptionalCourses == true)
-            const NavigationDrawerDestination(
-              icon: Icon(Icons.auto_stories_outlined),
-              selectedIcon: Icon(Icons.auto_stories_rounded),
-              label: Text('Optional Courses'),
-            ),
-          if (_user?.canViewAccounts == true)
-            const NavigationDrawerDestination(
-              icon: Icon(Icons.account_balance_outlined),
-              selectedIcon: Icon(Icons.account_balance_rounded),
-              label: Text('Accounts'),
-            ),
-          const NavigationDrawerDestination(
-            icon: Icon(Icons.person_outline_rounded),
-            selectedIcon: Icon(Icons.person_rounded),
-            label: Text('Profile'),
-          ),
-        ],
-      ),
       body: _body(),
-      bottomNavigationBar: DecoratedBox(
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          border: Border(top: BorderSide(color: Color(0xFFE3E9F2))),
-          boxShadow: [
-            BoxShadow(
-              color: Color(0x0A172033),
-              blurRadius: 20,
-              offset: Offset(0, -8),
+      bottomNavigationBar: _user?.isPortalUser == true
+          ? null
+          : DecoratedBox(
+              decoration: const BoxDecoration(
+                color: Colors.white,
+                border: Border(top: BorderSide(color: Color(0xFFE3E9F2))),
+                boxShadow: [
+                  BoxShadow(
+                    color: Color(0x0A172033),
+                    blurRadius: 20,
+                    offset: Offset(0, -8),
+                  ),
+                ],
+              ),
+              child: NavigationBar(
+                selectedIndex: selectedNavigationIndex < 0
+                    ? 0
+                    : selectedNavigationIndex,
+                onDestinationSelected: (index) =>
+                    setState(() => _tabIndex = visibleTabs[index]),
+                destinations: [
+                  const NavigationDestination(
+                    icon: Icon(Icons.grid_view_outlined),
+                    selectedIcon: Icon(Icons.grid_view_rounded),
+                    label: 'Home',
+                  ),
+                  if (_user?.canViewAcademic == true)
+                    const NavigationDestination(
+                      icon: Icon(Icons.school_outlined),
+                      selectedIcon: Icon(Icons.school_rounded),
+                      label: 'Academic',
+                    ),
+                  if (_user?.canViewEnquiries == true)
+                    const NavigationDestination(
+                      icon: Icon(Icons.phone_in_talk_outlined),
+                      selectedIcon: Icon(Icons.phone_in_talk_rounded),
+                      label: 'Enquiries',
+                    ),
+                  if (_user?.canViewFees == true)
+                    const NavigationDestination(
+                      icon: Icon(Icons.receipt_long_outlined),
+                      selectedIcon: Icon(Icons.receipt_long_rounded),
+                      label: 'Fees',
+                    ),
+                  if (_user?.canViewOptionalCourses == true)
+                    const NavigationDestination(
+                      icon: Icon(Icons.auto_stories_outlined),
+                      selectedIcon: Icon(Icons.auto_stories_rounded),
+                      label: 'Courses',
+                    ),
+                  if (_user?.canViewAccounts == true)
+                    const NavigationDestination(
+                      icon: Icon(Icons.account_balance_outlined),
+                      selectedIcon: Icon(Icons.account_balance_rounded),
+                      label: 'Accounts',
+                    ),
+                  const NavigationDestination(
+                    icon: Icon(Icons.person_outline_rounded),
+                    selectedIcon: Icon(Icons.person_rounded),
+                    label: 'Profile',
+                  ),
+                ],
+              ),
             ),
-          ],
-        ),
-        child: NavigationBar(
-          selectedIndex: selectedNavigationIndex < 0
-              ? 0
-              : selectedNavigationIndex,
-          onDestinationSelected: (index) =>
-              setState(() => _tabIndex = visibleTabs[index]),
-          destinations: [
-            const NavigationDestination(
-              icon: Icon(Icons.grid_view_outlined),
-              selectedIcon: Icon(Icons.grid_view_rounded),
-              label: 'Home',
-            ),
-            if (_user?.canViewAcademic == true)
-              const NavigationDestination(
-                icon: Icon(Icons.school_outlined),
-                selectedIcon: Icon(Icons.school_rounded),
-                label: 'Academic',
-              ),
-            if (_user?.canViewEnquiries == true)
-              const NavigationDestination(
-                icon: Icon(Icons.phone_in_talk_outlined),
-                selectedIcon: Icon(Icons.phone_in_talk_rounded),
-                label: 'Enquiries',
-              ),
-            if (_user?.canViewFees == true)
-              const NavigationDestination(
-                icon: Icon(Icons.receipt_long_outlined),
-                selectedIcon: Icon(Icons.receipt_long_rounded),
-                label: 'Fees',
-              ),
-            if (_user?.canViewOptionalCourses == true)
-              const NavigationDestination(
-                icon: Icon(Icons.auto_stories_outlined),
-                selectedIcon: Icon(Icons.auto_stories_rounded),
-                label: 'Courses',
-              ),
-            if (_user?.canViewAccounts == true)
-              const NavigationDestination(
-                icon: Icon(Icons.account_balance_outlined),
-                selectedIcon: Icon(Icons.account_balance_rounded),
-                label: 'Accounts',
-              ),
-            const NavigationDestination(
-              icon: Icon(Icons.person_outline_rounded),
-              selectedIcon: Icon(Icons.person_rounded),
-              label: 'Profile',
-            ),
-          ],
-        ),
-      ),
     );
   }
 
   Widget _body() {
+    if (_user?.isPortalUser == true) {
+      return PortalScreen(
+        apiClient: widget.apiClient,
+        token: widget.token,
+        user: _user!,
+        data: _portalDashboard ?? const {},
+        onLogout: _logout,
+      );
+    }
     if (_loading && _dashboard == null) {
       return const Center(child: CircularProgressIndicator());
     }

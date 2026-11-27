@@ -34,6 +34,10 @@ class ApiClient {
     return (body['data'] as Map<String, dynamic>)['token'] as String;
   }
 
+  Future<void> forgotPassword(String email) async {
+    await _post('/forgot-password', null, {'email': email});
+  }
+
   Future<AppUser> me(String token) async {
     final response = await _client.get(
       Uri.parse('${ApiConfig.baseUrl}/me'),
@@ -50,6 +54,114 @@ class ApiClient {
     );
     final body = _decode(response);
     return DashboardData.fromJson(body['data'] as Map<String, dynamic>);
+  }
+
+  Future<Map<String, dynamic>> portalDashboard(String token) async {
+    final body = await _get('/portal/dashboard', token);
+    return (body['data'] as Map).cast<String, dynamic>();
+  }
+
+  Future<void> updatePortalProfile(
+    String token,
+    Map<String, dynamic> data,
+  ) async {
+    await _put('/portal/profile', token, data);
+  }
+
+  Future<void> changePortalPassword(
+    String token, {
+    required String currentPassword,
+    required String password,
+    required String passwordConfirmation,
+  }) async {
+    await _put('/portal/password', token, {
+      'current_password': currentPassword,
+      'password': password,
+      'password_confirmation': passwordConfirmation,
+    });
+  }
+
+  Future<List<dynamic>> portalResults(String token, int studentId) async {
+    final body = await _get('/portal/students/$studentId/results', token);
+    return body['data'] as List<dynamic>;
+  }
+
+  Future<List<dynamic>> portalAttendance(
+    String token,
+    int studentId, {
+    String? dateFrom,
+    String? dateTo,
+  }) async {
+    final query = <String, String>{};
+    if (dateFrom != null) query['date_from'] = dateFrom;
+    if (dateTo != null) query['date_to'] = dateTo;
+    final body = await _get(
+      '/portal/students/$studentId/attendance',
+      token,
+      query: query,
+    );
+    return body['data'] as List<dynamic>;
+  }
+
+  Future<List<dynamic>> portalFees(String token, int studentId) async {
+    final body = await _get('/portal/students/$studentId/fees', token);
+    return body['data'] as List<dynamic>;
+  }
+
+  Future<Map<String, dynamic>> portalFeeStatus(
+    String token,
+    int studentId,
+  ) async {
+    final body = await _get('/portal/students/$studentId/fees/status', token);
+    return (body['data'] as Map).cast<String, dynamic>();
+  }
+
+  Future<Map<String, dynamic>> portalFeeReceipt(
+    String token,
+    int paymentId,
+  ) async {
+    final body = await _get('/portal/fees/payments/$paymentId/receipt', token);
+    return (body['data'] as Map).cast<String, dynamic>();
+  }
+
+  Future<void> updatePortalStudent(
+    String token,
+    int studentId,
+    Map<String, dynamic> data,
+  ) async {
+    await _put('/portal/students/$studentId', token, data);
+  }
+
+  Future<Map<String, dynamic>> portalTranscript(
+    String token,
+    int studentId, {
+    required int yearId,
+    required int levelId,
+    required int examId,
+    int? sectionId,
+  }) async {
+    final body = await _get(
+      '/portal/students/$studentId/transcript',
+      token,
+      query: {
+        'year_id': yearId.toString(),
+        'level_id': levelId.toString(),
+        'exam_id': examId.toString(),
+        if (sectionId != null) 'section_id': sectionId.toString(),
+      },
+    );
+    return (body['data'] as Map).cast<String, dynamic>();
+  }
+
+  Future<Map<String, dynamic>> portalTranscriptOptions(
+    String token,
+    int studentId,
+  ) async {
+    final body = await _get(
+      '/portal/students/$studentId/transcript/options',
+      token,
+    );
+    return (body['data'] as Map).cast<String, dynamic>();
   }
 
   Future<List<NoticeItem>> notices(String token) async {
@@ -1042,7 +1154,7 @@ class ApiClient {
 
   Future<Map<String, dynamic>> _post(
     String path,
-    String token,
+    String? token,
     Map<String, dynamic> data,
   ) async {
     final response = await _client.post(

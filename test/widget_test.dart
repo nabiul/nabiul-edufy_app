@@ -43,7 +43,7 @@ void main() {
     await tester.tap(find.byIcon(Icons.dns_outlined));
     await tester.pumpAndSettle();
     await tester.enterText(
-      find.widgetWithText(TextField, 'API base URL'),
+      find.widgetWithText(TextField, 'Website URL'),
       'http://192.168.1.20/nabiul-edufy/api/v1/',
     );
     await tester.tap(find.widgetWithText(FilledButton, 'Save'));

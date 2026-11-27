@@ -61,7 +61,7 @@ class _LoginScreenState extends State<LoginScreen> {
     final url = await showDialog<String>(
       context: context,
       builder: (context) =>
-          _ServerSettingsDialog(initialUrl: ApiConfig.baseUrl),
+          _ServerSettingsDialog(initialUrl: ApiConfig.serverUrl),
     );
     if (url == null || !mounted) return;
     ApiConfig.setBaseUrl(url);
@@ -71,6 +71,45 @@ class _LoginScreenState extends State<LoginScreen> {
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(const SnackBar(content: Text('Server address saved.')));
+    }
+  }
+
+  Future<void> _forgotPassword() async {
+    final controller = TextEditingController();
+    final email = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Forgot password?'),
+        content: TextField(
+          controller: controller,
+          keyboardType: TextInputType.emailAddress,
+          decoration: const InputDecoration(labelText: 'Account email'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, controller.text.trim()),
+            child: const Text('Send link'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (email == null || email.isEmpty || !mounted) return;
+    try {
+      await widget.apiClient.forgotPassword(email);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Password reset link sent to your email.'),
+          ),
+        );
+      }
+    } on ApiException catch (error) {
+      if (mounted) setState(() => _error = error.message);
     }
   }
 
@@ -255,6 +294,13 @@ class _LoginScreenState extends State<LoginScreen> {
                                       minimumSize: const Size.fromHeight(54),
                                     ),
                                   ),
+                                  Align(
+                                    alignment: Alignment.centerRight,
+                                    child: TextButton(
+                                      onPressed: _forgotPassword,
+                                      child: const Text('Forgot password?'),
+                                    ),
+                                  ),
                                 ],
                               ),
                             ),
@@ -266,7 +312,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             label: ConstrainedBox(
                               constraints: const BoxConstraints(maxWidth: 320),
                               child: Text(
-                                'Server  •  ${ApiConfig.baseUrl}',
+                                'Website  •  ${ApiConfig.serverUrl}',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                               ),
@@ -350,8 +396,8 @@ class _ServerSettingsDialogState extends State<_ServerSettingsDialog> {
           autocorrect: false,
           onSubmitted: (_) => _save(),
           decoration: InputDecoration(
-            labelText: 'API base URL',
-            hintText: 'http://192.168.1.10/nabiul-edufy/api/v1',
+            labelText: 'Website URL',
+            hintText: 'https://edusolbd.com',
             errorText: _error,
           ),
         ),

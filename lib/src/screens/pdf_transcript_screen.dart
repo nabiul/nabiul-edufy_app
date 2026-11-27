@@ -9,17 +9,18 @@ class PdfTranscriptScreen extends StatelessWidget {
   const PdfTranscriptScreen({
     required this.token,
     required this.query,
+    this.path = '/academic/transcripts/pdf',
     super.key,
   });
 
   final String token;
   final Map<String, dynamic> query;
+  final String path;
 
   Future<Uint8List> _loadPdf() async {
-    final uri = Uri.parse('${ApiConfig.baseUrl}/academic/transcripts/pdf')
-        .replace(
-          queryParameters: query.map((key, value) => MapEntry(key, '$value')),
-        );
+    final uri = Uri.parse('${ApiConfig.baseUrl}$path').replace(
+      queryParameters: query.map((key, value) => MapEntry(key, '$value')),
+    );
     final response = await http.get(
       uri,
       headers: {'Authorization': 'Bearer $token', 'Accept': 'application/pdf'},

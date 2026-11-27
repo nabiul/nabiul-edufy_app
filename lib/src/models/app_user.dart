@@ -15,6 +15,7 @@ class AppUser {
     this.email,
     this.phone,
     this.address,
+    this.image,
   });
 
   final int id;
@@ -23,8 +24,12 @@ class AppUser {
   final String? email;
   final String? phone;
   final String? address;
+  final String? image;
   final List<String> roles;
   final Map<String, bool> abilities;
+
+  bool get isPortalUser => abilities['portal_access'] ?? false;
+  bool get canEditPortalProfile => abilities['portal_profile_edit'] ?? false;
 
   bool get _hasOptionalCourseAdminRole => roles.any(
     (role) => _optionalCourseAdminRoles.contains(role.trim().toLowerCase()),
@@ -117,6 +122,7 @@ class AppUser {
     email: json['email'] as String?,
     phone: json['phone'] as String?,
     address: json['address'] as String?,
+    image: json['image'] as String?,
     roles: (json['roles'] as List<dynamic>? ?? const [])
         .map((role) => role.toString())
         .toList(),
