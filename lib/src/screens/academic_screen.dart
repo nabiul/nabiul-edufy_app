@@ -11,6 +11,7 @@ import 'student_transfer_screen.dart';
 import 'attendance_screen.dart';
 import 'academic_setup_screen.dart';
 import 'fees_screen.dart';
+import 'academic_results_screen.dart';
 
 class AcademicScreen extends StatefulWidget {
   const AcademicScreen({
@@ -30,6 +31,9 @@ class AcademicScreen extends StatefulWidget {
     this.canViewOptionalCourses = false,
     this.canManageOptionalCourseEnrollment = false,
     this.canCollectOptionalCourseFees = false,
+    this.canEnterMarks = false,
+    this.canViewTranscript = false,
+    this.canUpdateMarks = false,
     super.key,
   });
 
@@ -49,6 +53,9 @@ class AcademicScreen extends StatefulWidget {
   final bool canViewOptionalCourses;
   final bool canManageOptionalCourseEnrollment;
   final bool canCollectOptionalCourseFees;
+  final bool canEnterMarks;
+  final bool canViewTranscript;
+  final bool canUpdateMarks;
 
   @override
   State<AcademicScreen> createState() => _AcademicScreenState();
@@ -221,6 +228,33 @@ class _AcademicScreenState extends State<AcademicScreen> {
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [
           _SummaryCards(summary: _summary!),
+          if (widget.canEnterMarks || widget.canViewTranscript) ...[
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                if (widget.canEnterMarks)
+                  Expanded(
+                    child: _AcademicAction(
+                      title: 'Marks Entry',
+                      subtitle: 'Enter assigned marks',
+                      icon: Icons.edit_note_rounded,
+                      onTap: () => _openResults(false),
+                    ),
+                  ),
+                if (widget.canEnterMarks && widget.canViewTranscript)
+                  const SizedBox(width: 10),
+                if (widget.canViewTranscript)
+                  Expanded(
+                    child: _AcademicAction(
+                      title: 'Transcript',
+                      subtitle: 'View student results',
+                      icon: Icons.fact_check_outlined,
+                      onTap: () => _openResults(true),
+                    ),
+                  ),
+              ],
+            ),
+          ],
           if (widget.canManageSessions ||
               widget.canCreateClass ||
               widget.canEditClass ||
@@ -504,6 +538,21 @@ class _AcademicScreenState extends State<AcademicScreen> {
       ),
     );
     if (changed == true && mounted) await _loadInitial();
+  }
+
+  Future<void> _openResults(bool transcriptMode) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => AcademicResultsScreen(
+          apiClient: widget.apiClient,
+          token: widget.token,
+          canEnterMarks: widget.canEnterMarks,
+          canViewTranscript: widget.canViewTranscript,
+          canUpdateMarks: widget.canUpdateMarks,
+          transcriptMode: transcriptMode,
+        ),
+      ),
+    );
   }
 
   Future<void> _openStudentForm([StudentDetails? student]) async {

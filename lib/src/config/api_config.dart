@@ -1,5 +1,3 @@
-import 'package:flutter/foundation.dart';
-
 abstract final class ApiConfig {
   static String? _savedBaseUrl;
 
@@ -8,17 +6,26 @@ abstract final class ApiConfig {
     const configured = String.fromEnvironment('API_BASE_URL');
     if (configured.isNotEmpty) return _trimSlash(configured);
 
-    final host = !kIsWeb && defaultTargetPlatform == TargetPlatform.android
-        ? '10.0.2.2'
-        : '127.0.0.1';
-    return 'http://$host/nabiul-edufy/api/v1';
+    // Use the live API by default. Local development can still override this
+    // with --dart-define=API_BASE_URL=... or from the login screen settings.
+    return 'https://edusolbd.com/api/v1';
   }
 
   static void setBaseUrl(String? value) {
     final normalized = value?.trim();
     _savedBaseUrl = normalized?.isNotEmpty == true
-        ? _trimSlash(normalized!)
+        ? _normalize(normalized!)
         : null;
+  }
+
+  static String _normalize(String value) {
+    final trimmed = _trimSlash(value);
+    final uri = Uri.tryParse(trimmed);
+    if (uri != null && uri.host.isNotEmpty &&
+        (uri.path.isEmpty || uri.path == '/')) {
+      return '$trimmed/api/v1';
+    }
+    return trimmed;
   }
 
   static String _trimSlash(String value) =>

@@ -47,11 +47,9 @@ Then start Flutter:
 flutter run
 ```
 
-The default API URL targets the MAMP project path:
-`http://10.0.2.2/nabiul-edufy/api/v1` on an Android emulator and
-`http://127.0.0.1/nabiul-edufy/api/v1` on other local targets. On a physical
-device, tap the server URL on the login screen and replace the host with the
-computer's local network IP. It can also be overridden at build time:
+The default API URL is the live server:
+`https://edusolbd.com/api/v1`. For local development, tap the server URL on
+the login screen or override it at build time:
 
 ```bash
 flutter run --dart-define=API_BASE_URL=http://192.168.0.10:8000/api/v1

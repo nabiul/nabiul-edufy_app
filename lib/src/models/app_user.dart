@@ -84,6 +84,13 @@ class AppUser {
       canEditAccountPurpose ||
       canDeleteAccountPurpose;
   bool get canCreateStudent => abilities['create_student'] ?? false;
+  bool get canViewAcademic => abilities['view_academic'] ?? false;
+  bool get canViewFees => abilities['view_fees'] ?? false;
+  bool get canViewAccounts => abilities['view_accounts'] ?? false;
+  bool get canViewEnquiries => abilities['view_enquiries'] ?? false;
+  bool get canEnterMarks => abilities['mark_entry'] ?? false;
+  bool get canUpdateMarks => abilities['mark_update'] ?? false;
+  bool get canViewTranscript => abilities['view_transcript'] ?? false;
   bool get canEditStudent => abilities['edit_student'] ?? false;
   bool get canManageAttendance => abilities['manage_attendance'] ?? false;
   bool get canManageSessions => abilities['manage_sessions'] ?? false;

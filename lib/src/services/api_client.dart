@@ -117,6 +117,49 @@ class ApiClient {
     return AcademicSummary.fromJson(body['data'] as Map<String, dynamic>);
   }
 
+  Future<List<dynamic>> markOptions(String token) async {
+    final body = await _get('/academic/marks/options', token);
+    return body['data'] as List<dynamic>;
+  }
+
+  Future<Map<String, dynamic>> marks(
+    String token, {
+    required int yearId,
+    required int levelId,
+    required int sectionId,
+    required int examId,
+    required int subjectId,
+  }) async {
+    final body = await _get(
+      '/academic/marks',
+      token,
+      query: {
+        'year_id': '$yearId',
+        'level_id': '$levelId',
+        'section_id': '$sectionId',
+        'exam_id': '$examId',
+        'subject_id': '$subjectId',
+      },
+    );
+    return body['data'] as Map<String, dynamic>;
+  }
+
+  Future<void> saveMarks(String token, Map<String, dynamic> data) async {
+    await _put('/academic/marks', token, data);
+  }
+
+  Future<List<dynamic>> transcripts(
+    String token,
+    Map<String, dynamic> query,
+  ) async {
+    final body = await _get(
+      '/academic/transcripts',
+      token,
+      query: query.map((key, value) => MapEntry(key, '$value')),
+    );
+    return body['data'] as List<dynamic>;
+  }
+
   Future<List<AcademicOption>> academicYears(String token) =>
       _academicOptions('/academic/years', token);
 
@@ -1045,10 +1088,17 @@ class ApiClient {
     try {
       decoded = jsonDecode(response.body);
     } on FormatException {
-      throw const ApiException('The server returned an invalid response.');
+      final contentType = response.headers['content-type'] ?? 'unknown';
+      throw ApiException(
+        'Server returned HTTP ${response.statusCode} ($contentType), not JSON. Check the Server URL: ${ApiConfig.baseUrl}',
+        statusCode: response.statusCode,
+      );
     }
     if (decoded is! Map<String, dynamic>) {
-      throw const ApiException('The server returned an invalid response.');
+      throw ApiException(
+        'Server returned an unexpected response. Check the Server URL: ${ApiConfig.baseUrl}',
+        statusCode: response.statusCode,
+      );
     }
     final body = decoded;
 

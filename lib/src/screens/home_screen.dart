@@ -52,7 +52,7 @@ class _HomeScreenState extends State<HomeScreen> {
       setState(() {
         _user = results[0] as AppUser;
         _dashboard = results[1] as DashboardData;
-        if (!_user!.canViewOptionalCourses && _tabIndex == 4) {
+        if (!_visibleTabs.contains(_tabIndex)) {
           _tabIndex = 0;
         }
       });
@@ -88,15 +88,7 @@ class _HomeScreenState extends State<HomeScreen> {
       'Accounts',
       'Profile',
     ];
-    final visibleTabs = <int>[
-      0,
-      1,
-      2,
-      3,
-      if (_user?.canViewOptionalCourses == true) 4,
-      5,
-      6,
-    ];
+    final visibleTabs = _visibleTabs;
     final selectedNavigationIndex = visibleTabs.indexOf(_tabIndex);
     return Scaffold(
       appBar: AppBar(
@@ -155,32 +147,36 @@ class _HomeScreenState extends State<HomeScreen> {
             selectedIcon: Icon(Icons.grid_view_rounded),
             label: Text('Dashboard'),
           ),
-          const NavigationDrawerDestination(
-            icon: Icon(Icons.school_outlined),
-            selectedIcon: Icon(Icons.school_rounded),
-            label: Text('Academic'),
-          ),
-          const NavigationDrawerDestination(
-            icon: Icon(Icons.phone_in_talk_outlined),
-            selectedIcon: Icon(Icons.phone_in_talk_rounded),
-            label: Text('Enquiries'),
-          ),
-          const NavigationDrawerDestination(
-            icon: Icon(Icons.receipt_long_outlined),
-            selectedIcon: Icon(Icons.receipt_long_rounded),
-            label: Text('Fees'),
-          ),
+          if (_user?.canViewAcademic == true)
+            const NavigationDrawerDestination(
+              icon: Icon(Icons.school_outlined),
+              selectedIcon: Icon(Icons.school_rounded),
+              label: Text('Academic'),
+            ),
+          if (_user?.canViewEnquiries == true)
+            const NavigationDrawerDestination(
+              icon: Icon(Icons.phone_in_talk_outlined),
+              selectedIcon: Icon(Icons.phone_in_talk_rounded),
+              label: Text('Enquiries'),
+            ),
+          if (_user?.canViewFees == true)
+            const NavigationDrawerDestination(
+              icon: Icon(Icons.receipt_long_outlined),
+              selectedIcon: Icon(Icons.receipt_long_rounded),
+              label: Text('Fees'),
+            ),
           if (_user?.canViewOptionalCourses == true)
             const NavigationDrawerDestination(
               icon: Icon(Icons.auto_stories_outlined),
               selectedIcon: Icon(Icons.auto_stories_rounded),
               label: Text('Optional Courses'),
             ),
-          const NavigationDrawerDestination(
-            icon: Icon(Icons.account_balance_outlined),
-            selectedIcon: Icon(Icons.account_balance_rounded),
-            label: Text('Accounts'),
-          ),
+          if (_user?.canViewAccounts == true)
+            const NavigationDrawerDestination(
+              icon: Icon(Icons.account_balance_outlined),
+              selectedIcon: Icon(Icons.account_balance_rounded),
+              label: Text('Accounts'),
+            ),
           const NavigationDrawerDestination(
             icon: Icon(Icons.person_outline_rounded),
             selectedIcon: Icon(Icons.person_rounded),
@@ -213,32 +209,36 @@ class _HomeScreenState extends State<HomeScreen> {
               selectedIcon: Icon(Icons.grid_view_rounded),
               label: 'Home',
             ),
-            const NavigationDestination(
-              icon: Icon(Icons.school_outlined),
-              selectedIcon: Icon(Icons.school_rounded),
-              label: 'Academic',
-            ),
-            const NavigationDestination(
-              icon: Icon(Icons.phone_in_talk_outlined),
-              selectedIcon: Icon(Icons.phone_in_talk_rounded),
-              label: 'Enquiries',
-            ),
-            const NavigationDestination(
-              icon: Icon(Icons.receipt_long_outlined),
-              selectedIcon: Icon(Icons.receipt_long_rounded),
-              label: 'Fees',
-            ),
+            if (_user?.canViewAcademic == true)
+              const NavigationDestination(
+                icon: Icon(Icons.school_outlined),
+                selectedIcon: Icon(Icons.school_rounded),
+                label: 'Academic',
+              ),
+            if (_user?.canViewEnquiries == true)
+              const NavigationDestination(
+                icon: Icon(Icons.phone_in_talk_outlined),
+                selectedIcon: Icon(Icons.phone_in_talk_rounded),
+                label: 'Enquiries',
+              ),
+            if (_user?.canViewFees == true)
+              const NavigationDestination(
+                icon: Icon(Icons.receipt_long_outlined),
+                selectedIcon: Icon(Icons.receipt_long_rounded),
+                label: 'Fees',
+              ),
             if (_user?.canViewOptionalCourses == true)
               const NavigationDestination(
                 icon: Icon(Icons.auto_stories_outlined),
                 selectedIcon: Icon(Icons.auto_stories_rounded),
                 label: 'Courses',
               ),
-            const NavigationDestination(
-              icon: Icon(Icons.account_balance_outlined),
-              selectedIcon: Icon(Icons.account_balance_rounded),
-              label: 'Accounts',
-            ),
+            if (_user?.canViewAccounts == true)
+              const NavigationDestination(
+                icon: Icon(Icons.account_balance_outlined),
+                selectedIcon: Icon(Icons.account_balance_rounded),
+                label: 'Accounts',
+              ),
             const NavigationDestination(
               icon: Icon(Icons.person_outline_rounded),
               selectedIcon: Icon(Icons.person_rounded),
@@ -282,6 +282,9 @@ class _HomeScreenState extends State<HomeScreen> {
         canManageOptionalCourseEnrollment:
             _user!.canManageOptionalCourseEnrollment,
         canCollectOptionalCourseFees: _user!.canCollectOptionalCourseFees,
+        canEnterMarks: _user!.canEnterMarks,
+        canViewTranscript: _user!.canViewTranscript,
+        canUpdateMarks: _user!.canUpdateMarks,
       ),
       3 => FeesScreen(
         apiClient: widget.apiClient,
@@ -326,6 +329,16 @@ class _HomeScreenState extends State<HomeScreen> {
       _ => _ProfileTab(user: _user!, onLogout: _logout),
     };
   }
+
+  List<int> get _visibleTabs => [
+    0,
+    if (_user?.canViewAcademic == true) 1,
+    if (_user?.canViewEnquiries == true) 2,
+    if (_user?.canViewFees == true) 3,
+    if (_user?.canViewOptionalCourses == true) 4,
+    if (_user?.canViewAccounts == true) 5,
+    6,
+  ];
 }
 
 class _AppHeaderTitle extends StatelessWidget {
