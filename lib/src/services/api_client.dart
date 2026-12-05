@@ -127,9 +127,34 @@ class ApiClient {
   Future<void> updatePortalStudent(
     String token,
     int studentId,
-    Map<String, dynamic> data,
-  ) async {
-    await _put('/portal/students/$studentId', token, data);
+    Map<String, dynamic> data, {
+    String? imagePath,
+  }) async {
+    if (imagePath == null || imagePath.isEmpty) {
+      await _put('/portal/students/$studentId', token, data);
+      return;
+    }
+
+    final request =
+        http.MultipartRequest(
+            'POST',
+            Uri.parse('${ApiConfig.baseUrl}/portal/students/$studentId'),
+          )
+          ..headers.addAll({
+            'Accept': 'application/json',
+            'Authorization': 'Bearer $token',
+          })
+          ..fields['_method'] = 'PUT'
+          ..files.add(await http.MultipartFile.fromPath('image', imagePath));
+    data.forEach((key, value) {
+      if (value != null) request.fields[key] = value.toString();
+    });
+
+    final response = await request.send();
+    final body = await response.stream.bytesToString();
+    _decode(
+      http.Response(body, response.statusCode, headers: response.headers),
+    );
   }
 
   Future<Map<String, dynamic>> portalTranscript(

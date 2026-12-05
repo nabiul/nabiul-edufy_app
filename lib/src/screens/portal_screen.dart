@@ -1,6 +1,8 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../models/app_user.dart';
 import '../services/api_client.dart';
@@ -55,7 +57,7 @@ class _PortalScreenState extends State<PortalScreen> {
   Map<String, dynamic>? get _selected {
     if (_students.isEmpty) return null;
     return _students.firstWhere(
-      (student) => student['id'] == _studentId,
+      (student) => _toInt(student['id']) == _studentId,
       orElse: () => _students.first,
     );
   }
@@ -410,8 +412,14 @@ class _PortalScreenState extends State<PortalScreen> {
       'religion',
       'gender',
       'nationality',
-      'present_address',
-      'permanent_address',
+      'present_village',
+      'present_upazila',
+      'present_post_office',
+      'present_district',
+      'permanent_village',
+      'permanent_upazila',
+      'permanent_post_office',
+      'permanent_district',
       'father_name_english',
       'father_name_bangla',
       'father_nid',
@@ -428,6 +436,7 @@ class _PortalScreenState extends State<PortalScreen> {
       for (final key in editableFields)
         key: TextEditingController(text: student[key]?.toString() ?? ''),
     };
+    XFile? pickedImage;
     final labels = <String, String>{
       'name_english': 'Name (English)',
       'name_bangla': 'Name (Bangla)',
@@ -438,8 +447,14 @@ class _PortalScreenState extends State<PortalScreen> {
       'religion': 'Religion',
       'gender': 'Gender',
       'nationality': 'Nationality',
-      'present_address': 'Present address',
-      'permanent_address': 'Permanent address',
+      'present_village': 'Present village / mohalla',
+      'present_upazila': 'Present upazila',
+      'present_post_office': 'Present post office',
+      'present_district': 'Present district',
+      'permanent_village': 'Permanent village / mohalla',
+      'permanent_upazila': 'Permanent upazila',
+      'permanent_post_office': 'Permanent post office',
+      'permanent_district': 'Permanent district',
       'father_name_english': 'Father name (English)',
       'father_name_bangla': 'Father name (Bangla)',
       'father_nid': 'Father NID',
@@ -510,61 +525,129 @@ class _PortalScreenState extends State<PortalScreen> {
 
     final saved = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Profile settings'),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Align(
-                alignment: Alignment.centerLeft,
-                child: Padding(
-                  padding: EdgeInsets.only(bottom: 10),
-                  child: Text(
-                    'Academic information and mobile numbers are read-only.',
-                    style: TextStyle(color: Color(0xFF667085), fontSize: 12),
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          title: const Text('Profile settings'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  children: [
+                    if (pickedImage != null)
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(8),
+                        child: Image.file(
+                          File(pickedImage!.path),
+                          width: 64,
+                          height: 64,
+                          fit: BoxFit.cover,
+                        ),
+                      )
+                    else
+                      const SizedBox(
+                        width: 64,
+                        height: 64,
+                        child: Icon(Icons.person_outline, size: 36),
+                      ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        pickedImage?.name ?? 'No new photo selected.',
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Camera',
+                      onPressed: () async {
+                        final image = await ImagePicker().pickImage(
+                          source: ImageSource.camera,
+                          imageQuality: 85,
+                          maxWidth: 300,
+                          maxHeight: 300,
+                        );
+                        if (image != null) {
+                          setDialogState(() => pickedImage = image);
+                        }
+                      },
+                      icon: const Icon(Icons.camera_alt_outlined),
+                    ),
+                    IconButton(
+                      tooltip: 'Gallery',
+                      onPressed: () async {
+                        final image = await ImagePicker().pickImage(
+                          source: ImageSource.gallery,
+                          imageQuality: 85,
+                          maxWidth: 300,
+                          maxHeight: 300,
+                        );
+                        if (image != null) {
+                          setDialogState(() => pickedImage = image);
+                        }
+                      },
+                      icon: const Icon(Icons.photo_library_outlined),
+                    ),
+                  ],
+                ),
+                const Align(
+                  alignment: Alignment.centerLeft,
+                  child: Padding(
+                    padding: EdgeInsets.only(bottom: 10),
+                    child: Text(
+                      'Photo: maximum 300KB, exact 300×300 pixels, white background and school dress required. Academic information and mobile numbers are read-only.',
+                      style: TextStyle(color: Color(0xFF667085), fontSize: 12),
+                    ),
                   ),
                 ),
-              ),
-              for (final key in editableFields) field(key),
-            ],
+                for (final key in editableFields) field(key),
+              ],
+            ),
           ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () async {
+                try {
+                  final studentId = _toInt(student['id']);
+                  if (studentId == null) {
+                    throw const FormatException('Invalid student ID.');
+                  }
+                  if (pickedImage != null) {
+                    final fileSize = await File(pickedImage!.path).length();
+                    if (fileSize > 300 * 1024) {
+                      throw const FormatException(
+                        'Photo must be 300KB or smaller.',
+                      );
+                    }
+                  }
+                  final data = <String, dynamic>{
+                    for (final key in editableFields)
+                      key: controllers[key]!.text.trim().isEmpty
+                          ? null
+                          : controllers[key]!.text.trim(),
+                  };
+                  await widget.apiClient.updatePortalStudent(
+                    widget.token,
+                    studentId,
+                    data,
+                    imagePath: pickedImage?.path,
+                  );
+                  if (dialogContext.mounted) Navigator.pop(dialogContext, true);
+                } on ApiException catch (error) {
+                  if (dialogContext.mounted) {
+                    ScaffoldMessenger.of(
+                      dialogContext,
+                    ).showSnackBar(SnackBar(content: Text(error.message)));
+                  }
+                }
+              },
+              child: const Text('Save'),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () async {
-              try {
-                final studentId = _toInt(student['id']);
-                if (studentId == null) {
-                  throw const FormatException('Invalid student ID.');
-                }
-                final data = <String, dynamic>{
-                  for (final key in editableFields)
-                    key: controllers[key]!.text.trim().isEmpty
-                        ? null
-                        : controllers[key]!.text.trim(),
-                };
-                await widget.apiClient.updatePortalStudent(
-                  widget.token,
-                  studentId,
-                  data,
-                );
-                if (dialogContext.mounted) Navigator.pop(dialogContext, true);
-              } on ApiException catch (error) {
-                if (dialogContext.mounted) {
-                  ScaffoldMessenger.of(
-                    dialogContext,
-                  ).showSnackBar(SnackBar(content: Text(error.message)));
-                }
-              }
-            },
-            child: const Text('Save'),
-          ),
-        ],
       ),
     );
     for (final controller in controllers.values) {
@@ -611,25 +694,40 @@ class _PortalScreenState extends State<PortalScreen> {
               ),
             )
           else ...[
-            DropdownButtonFormField<int>(
-              initialValue: _studentId ?? _toInt(_students.first['id']),
-              decoration: const InputDecoration(labelText: 'Select student'),
-              items: _students
-                  .map(
-                    (item) => DropdownMenuItem<int>(
-                      value: _toInt(item['id']),
-                      child: Text(
-                        '${item['name_english'] ?? ''} · ${item['relationship'] ?? ''}',
-                      ),
-                    ),
-                  )
-                  .toList(),
-              onChanged: (value) => setState(() {
-                _studentId = value;
-                _panel = null;
-                _cache.clear();
-                _error = null;
-              }),
+            Builder(
+              builder: (context) {
+                final studentItems = _students
+                    .map((item) => (item: item, id: _toInt(item['id'])))
+                    .where((item) => item.id != null)
+                    .toList();
+                final ids = studentItems.map((item) => item.id!).toSet();
+                final selectedId = ids.contains(_studentId)
+                    ? _studentId
+                    : studentItems.first.id;
+
+                return DropdownButtonFormField<int>(
+                  initialValue: selectedId,
+                  decoration: const InputDecoration(
+                    labelText: 'Select student',
+                  ),
+                  items: studentItems
+                      .map(
+                        (entry) => DropdownMenuItem<int>(
+                          value: entry.id,
+                          child: Text(
+                            '${entry.item['name_english'] ?? ''} · ${entry.item['relationship'] ?? ''}',
+                          ),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (value) => setState(() {
+                    _studentId = value;
+                    _panel = null;
+                    _cache.clear();
+                    _error = null;
+                  }),
+                );
+              },
             ),
             const SizedBox(height: 12),
             if (student != null)
