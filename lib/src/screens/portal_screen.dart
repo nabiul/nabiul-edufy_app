@@ -7,6 +7,7 @@ import 'package:image_picker/image_picker.dart';
 import '../models/app_user.dart';
 import '../services/api_client.dart';
 import 'portal_profile_screen.dart';
+import 'portal_student_edit_screen.dart';
 
 class PortalScreen extends StatefulWidget {
   const PortalScreen({
@@ -22,7 +23,7 @@ class PortalScreen extends StatefulWidget {
   final String token;
   final AppUser user;
   final Map<String, dynamic> data;
-  final VoidCallback onLogout;
+  final Future<void> Function() onLogout;
 
   @override
   State<PortalScreen> createState() => _PortalScreenState();
@@ -402,6 +403,31 @@ class _PortalScreenState extends State<PortalScreen> {
   }
 
   Future<void> _editStudent(Map<String, dynamic> student) async {
+    final pageSaved = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => PortalStudentEditScreen(
+        apiClient: widget.apiClient,
+        token: widget.token,
+        student: student,
+        asBottomSheet: true,
+      ),
+    );
+    if (pageSaved == true && mounted) {
+      await _refreshPortalData();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Student profile updated. Please refresh to view changes.',
+          ),
+        ),
+      );
+    }
+    return;
+
     const editableFields = [
       'name_english',
       'name_bangla',
@@ -443,12 +469,12 @@ class _PortalScreenState extends State<PortalScreen> {
     };
     XFile? pickedImage;
     final labels = <String, String>{
-      'name_english': 'Name (English)',
-      'name_bangla': 'Name (Bangla)',
-      'dob': 'Date of birth',
+      'name_english': "Student's Name (English)",
+      'name_bangla': "Student's Name (Bangla)",
+      'dob': 'Date of Birth',
       'birth_certificate': 'Birth certificate',
       'blood_group': 'Blood group',
-      'phone': 'Student mobile',
+      'phone': "Student's mobile",
       'email': 'Email',
       'religion': 'Religion',
       'gender': 'Gender',
@@ -461,20 +487,20 @@ class _PortalScreenState extends State<PortalScreen> {
       'permanent_upazila': 'Permanent upazila',
       'permanent_post_office': 'Permanent post office',
       'permanent_district': 'Permanent district',
-      'father_name_english': 'Father name (English)',
-      'father_name_bangla': 'Father name (Bangla)',
-      'father_nid': 'Father NID',
-      'father_phone': 'Father mobile',
-      'father_occupation': 'Father occupation',
-      'father_monthly_income': 'Father monthly income',
-      'mother_name_english': 'Mother name (English)',
-      'mother_name_bangla': 'Mother name (Bangla)',
-      'mother_nid': 'Mother NID',
-      'mother_phone': 'Mother mobile',
-      'mother_occupation': 'Mother occupation',
-      'mother_monthly_income': 'Mother monthly income',
-      'local_guardian_name': 'Local guardian name',
-      'local_guardian_phone': 'Local guardian mobile',
+      'father_name_english': "Father's Name (English)",
+      'father_name_bangla': "Father's Name (Bangla)",
+      'father_nid': "Father's NID",
+      'father_phone': "Father's mobile",
+      'father_occupation': "Father's occupation",
+      'father_monthly_income': "Father's monthly income",
+      'mother_name_english': "Mother's Name (English)",
+      'mother_name_bangla': "Mother's Name (Bangla)",
+      'mother_nid': "Mother's NID",
+      'mother_phone': "Mother's mobile",
+      'mother_occupation': "Mother's occupation",
+      'mother_monthly_income': "Mother's monthly income",
+      'local_guardian_name': "Local Guardian's Name",
+      'local_guardian_phone': "Local Guardian's mobile",
       'sms_phone': 'SMS mobile',
     };
     Widget field(String key) {
@@ -932,6 +958,15 @@ class _StudentSummary extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    const Text(
+                      "Student's Name",
+                      style: TextStyle(
+                        color: Color(0xD9FFFFFF),
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
                     Text(
                       '${student['name_english'] ?? ''}',
                       maxLines: 1,
@@ -971,17 +1006,17 @@ class _StudentSummary extends StatelessWidget {
             crossAxisSpacing: 8,
             children: [
               _StudentInfo(
-                label: 'Registration',
+                label: 'Registration No.',
                 value: '${student['registration_no'] ?? 'N/A'}',
                 icon: Icons.badge_outlined,
               ),
               _StudentInfo(
-                label: 'Date of birth',
+                label: 'Date of Birth',
                 value: '${student['dob'] ?? 'N/A'}',
                 icon: Icons.cake_outlined,
               ),
               _StudentInfo(
-                label: 'Class / section',
+                label: 'Class / Section',
                 value: _studentClasses(student),
                 icon: Icons.school_outlined,
               ),
@@ -1685,17 +1720,17 @@ class _FeeReceiptDialog extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                '${receipt['student']?['name_english'] ?? receipt['student_name'] ?? 'Student'}',
+                "Student's Name: ${receipt['student']?['name_english'] ?? receipt['student_name'] ?? 'N/A'}",
                 style: const TextStyle(fontWeight: FontWeight.w800),
               ),
               Text(
                 'Receipt no: #${receipt['receipt_number'] ?? receipt['id'] ?? 'N/A'}',
               ),
               Text(
-                'Registration: ${receipt['student']?['registration_no'] ?? receipt['registration_no'] ?? 'N/A'}',
+                "Registration No.: ${receipt['student']?['registration_no'] ?? receipt['registration_no'] ?? 'N/A'}",
               ),
               Text(
-                'Class / section: ${receipt['student']?['class'] ?? receipt['level'] ?? 'N/A'} / ${receipt['student']?['section'] ?? receipt['section'] ?? 'N/A'}',
+                "Class / Section: ${receipt['student']?['class'] ?? receipt['level'] ?? 'N/A'} / ${receipt['student']?['section'] ?? receipt['section'] ?? 'N/A'}",
               ),
               Text('Roll: ${receipt['student']?['roll_no'] ?? 'N/A'}'),
               Text(

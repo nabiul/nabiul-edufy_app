@@ -34,6 +34,19 @@ class ApiClient {
     return (body['data'] as Map<String, dynamic>)['token'] as String;
   }
 
+  Future<Map<String, dynamic>> branding() async {
+    final response = await _client.get(
+      Uri.parse('${ApiConfig.baseUrl}/branding'),
+    );
+    final body = _decode(response);
+    return (body['data'] as Map).cast<String, dynamic>();
+  }
+
+  Future<String?> brandingLogo() async {
+    final data = await branding();
+    return data['logo'] as String?;
+  }
+
   Future<void> forgotPassword(String email) async {
     await _post('/forgot-password', null, {'email': email});
   }

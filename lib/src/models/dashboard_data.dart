@@ -6,6 +6,7 @@ class DashboardData {
     required this.siteName,
     required this.noticeCount,
     required this.latestNotices,
+    this.logoData,
     this.studentCount = 0,
     this.accountCount = 0,
     this.feesCollectedThisMonth = 0,
@@ -16,6 +17,7 @@ class DashboardData {
   final String siteName;
   final int noticeCount;
   final List<NoticeItem> latestNotices;
+  final String? logoData;
   final int studentCount;
   final int accountCount;
   final double feesCollectedThisMonth;
@@ -26,6 +28,7 @@ class DashboardData {
     return DashboardData(
       greeting: json['greeting'] as String? ?? 'Welcome back',
       siteName: site['site_name'] as String? ?? 'EDUSOL',
+      logoData: site['logo'] as String?,
       noticeCount: json['notice_count'] as int? ?? 0,
       latestNotices: (json['latest_notices'] as List<dynamic>? ?? const [])
           .map((item) => NoticeItem.fromJson(item as Map<String, dynamic>))

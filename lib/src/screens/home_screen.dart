@@ -23,7 +23,7 @@ class HomeScreen extends StatefulWidget {
 
   final ApiClient apiClient;
   final String token;
-  final VoidCallback onLoggedOut;
+  final Future<void> Function() onLoggedOut;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -73,7 +73,7 @@ class _HomeScreenState extends State<HomeScreen> {
       });
     } on ApiException catch (error) {
       if (error.statusCode == 401 || error.statusCode == 403) {
-        widget.onLoggedOut();
+        await widget.onLoggedOut();
         return;
       }
       if (mounted) setState(() => _error = error.message);
@@ -88,7 +88,7 @@ class _HomeScreenState extends State<HomeScreen> {
     try {
       await widget.apiClient.logout(widget.token);
     } finally {
-      widget.onLoggedOut();
+      await widget.onLoggedOut();
     }
   }
 
@@ -112,9 +112,13 @@ class _HomeScreenState extends State<HomeScreen> {
         title: _AppHeaderTitle(
           title: titles[_tabIndex],
           loading: _loading,
+          brandName: _user?.isPortalUser == true
+              ? ((_portalDashboard?['branding'] as Map?)?['site_name']
+                    as String?)
+              : _dashboard?.siteName,
           logoData: _user?.isPortalUser == true
               ? ((_portalDashboard?['branding'] as Map?)?['logo'] as String?)
-              : null,
+              : _dashboard?.logoData,
         ),
         actions: [
           IconButton(
@@ -366,11 +370,13 @@ class _AppHeaderTitle extends StatelessWidget {
     required this.title,
     required this.loading,
     this.logoData,
+    this.brandName,
   });
 
   final String title;
   final bool loading;
   final String? logoData;
+  final String? brandName;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -406,7 +412,9 @@ class _AppHeaderTitle extends StatelessWidget {
               children: [
                 if (showWorkspaceLabel) ...[
                   Text(
-                    'ADMIN WORKSPACE',
+                    brandName?.isNotEmpty == true
+                        ? brandName!
+                        : 'ADMIN WORKSPACE',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: Theme.of(context).textTheme.labelSmall?.copyWith(

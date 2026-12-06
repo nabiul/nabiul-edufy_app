@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 
 import '../config/api_config.dart';
@@ -26,6 +28,31 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _obscurePassword = true;
   bool _submitting = false;
   String? _error;
+  String? _logoData;
+  String _siteName = 'BGBPSJ';
+
+  @override
+  void initState() {
+    super.initState();
+    _loadBranding();
+  }
+
+  Future<void> _loadBranding() async {
+    try {
+      final branding = await widget.apiClient.branding();
+      if (mounted) {
+        setState(() {
+          _logoData = branding['logo'] as String?;
+          _siteName =
+              (branding['site_name'] as String?)?.trim().isNotEmpty == true
+              ? (branding['site_name'] as String).trim()
+              : 'BGBPSJ';
+        });
+      }
+    } catch (_) {
+      // Keep the bundled EDUSOL logo when the public branding endpoint is unavailable.
+    }
+  }
 
   @override
   void dispose() {
@@ -165,11 +192,22 @@ class _LoginScreenState extends State<LoginScreen> {
                                 ),
                               ],
                             ),
-                            child: Image.asset(
-                              'assets/branding/edusol-logo.png',
-                              width: 250,
-                              fit: BoxFit.contain,
-                            ),
+                            child: _logoData != null && _logoData!.contains(',')
+                                ? Image.memory(
+                                    base64Decode(_logoData!.split(',').last),
+                                    width: 250,
+                                    fit: BoxFit.contain,
+                                    errorBuilder: (_, __, ___) => Image.asset(
+                                      'assets/branding/edusol-logo.png',
+                                      width: 250,
+                                      fit: BoxFit.contain,
+                                    ),
+                                  )
+                                : Image.asset(
+                                    'assets/branding/edusol-logo.png',
+                                    width: 250,
+                                    fit: BoxFit.contain,
+                                  ),
                           ),
                           const SizedBox(height: 28),
                           Container(
@@ -194,7 +232,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
                                   Text(
-                                    'Welcome to EDUSOL',
+                                    'Welcome to $_siteName',
                                     style: Theme.of(
                                       context,
                                     ).textTheme.headlineMedium,

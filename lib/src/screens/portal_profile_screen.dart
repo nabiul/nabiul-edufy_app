@@ -16,7 +16,7 @@ class PortalProfileScreen extends StatefulWidget {
   final ApiClient apiClient;
   final String token;
   final AppUser user;
-  final VoidCallback onLogout;
+  final Future<void> Function() onLogout;
 
   @override
   State<PortalProfileScreen> createState() => _PortalProfileScreenState();
@@ -236,7 +236,11 @@ class _PortalProfileScreenState extends State<PortalProfileScreen> {
         ),
         const SizedBox(height: 10),
         OutlinedButton.icon(
-          onPressed: widget.onLogout,
+          onPressed: () async {
+            await widget.onLogout();
+            if (!context.mounted) return;
+            Navigator.of(context).popUntil((route) => route.isFirst);
+          },
           icon: const Icon(Icons.logout_rounded),
           label: const Text('Sign out'),
         ),
