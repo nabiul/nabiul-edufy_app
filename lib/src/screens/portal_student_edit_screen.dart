@@ -118,6 +118,27 @@ class _PortalStudentEditScreenState extends State<PortalStudentEditScreen> {
       _showError('Photo must be 300KB or smaller.');
       return;
     }
+    if (!mounted) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Confirm profile update'),
+        content: const Text(
+          'আপনি কি profile save করতে চান? Save করার পর profile আর update করা যাবে না।',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Confirm & Save'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
     setState(() => _saving = true);
     try {
       final data = <String, dynamic>{
@@ -211,7 +232,7 @@ class _PortalStudentEditScreenState extends State<PortalStudentEditScreen> {
                     ],
                   ),
                   const SizedBox(height: 8),
-                  const Text('Maximum 300KB, exact 300×300 pixels, white background and school dress required.', style: TextStyle(color: Color(0xFF667085), fontSize: 12)),
+                  const Text('ছবির নিয়ম: সর্বোচ্চ ৩০০ কেবি, আকার ঠিক ৩০০×৩০০ পিক্সেল, সাদা ব্যাকগ্রাউন্ড এবং স্কুল ড্রেস পরা ছবি ব্যবহার করুন।', style: TextStyle(color: Color(0xFF667085), fontSize: 12)),
                 ],
               ),
             ),

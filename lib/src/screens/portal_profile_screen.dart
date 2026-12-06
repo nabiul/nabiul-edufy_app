@@ -223,12 +223,6 @@ class _PortalProfileScreenState extends State<PortalProfileScreen> {
           ),
         ),
         const SizedBox(height: 14),
-        FilledButton.icon(
-          onPressed: _editProfile,
-          icon: const Icon(Icons.edit_outlined),
-          label: const Text('Edit account profile'),
-        ),
-        const SizedBox(height: 10),
         OutlinedButton.icon(
           onPressed: _changePassword,
           icon: const Icon(Icons.lock_outline_rounded),

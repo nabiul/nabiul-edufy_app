@@ -345,12 +345,12 @@ class _LoginScreenState extends State<LoginScreen> {
                           ),
                           const SizedBox(height: 16),
                           TextButton.icon(
-                            onPressed: _configureServer,
+                            onPressed: null,
                             icon: const Icon(Icons.dns_outlined, size: 18),
                             label: ConstrainedBox(
                               constraints: const BoxConstraints(maxWidth: 320),
                               child: Text(
-                                'Website  •  ${ApiConfig.serverUrl}',
+                                'Website (read-only)  •  ${ApiConfig.serverUrl}',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                               ),
