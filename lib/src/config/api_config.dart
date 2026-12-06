@@ -8,7 +8,7 @@ abstract final class ApiConfig {
 
     // Use the live API by default. Local development can still override this
     // with --dart-define=API_BASE_URL=... or from the login screen settings.
-    return 'https://edusolbd.com/api/v1';
+    return 'https://bgpsjashore.edu.bd/api/v1';
   }
 
   static String get serverUrl {

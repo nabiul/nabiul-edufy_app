@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 
 import '../models/app_user.dart';
@@ -107,7 +109,13 @@ class _HomeScreenState extends State<HomeScreen> {
       appBar: AppBar(
         toolbarHeight: 72,
         titleSpacing: 20,
-        title: _AppHeaderTitle(title: titles[_tabIndex], loading: _loading),
+        title: _AppHeaderTitle(
+          title: titles[_tabIndex],
+          loading: _loading,
+          logoData: _user?.isPortalUser == true
+              ? ((_portalDashboard?['branding'] as Map?)?['logo'] as String?)
+              : null,
+        ),
         actions: [
           IconButton(
             tooltip: 'Refresh',
@@ -354,10 +362,15 @@ class _HomeScreenState extends State<HomeScreen> {
 }
 
 class _AppHeaderTitle extends StatelessWidget {
-  const _AppHeaderTitle({required this.title, required this.loading});
+  const _AppHeaderTitle({
+    required this.title,
+    required this.loading,
+    this.logoData,
+  });
 
   final String title;
   final bool loading;
+  final String? logoData;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -367,11 +380,23 @@ class _AppHeaderTitle extends StatelessWidget {
       return Row(
         children: [
           if (showLogo) ...[
-            Image.asset(
-              'assets/branding/edusol-logo.png',
-              width: 104,
-              fit: BoxFit.contain,
-            ),
+            logoData != null && logoData!.contains(',')
+                ? Image.memory(
+                    base64Decode(logoData!.split(',').last),
+                    width: 104,
+                    height: 40,
+                    fit: BoxFit.contain,
+                    errorBuilder: (_, __, ___) => Image.asset(
+                      'assets/branding/edusol-logo.png',
+                      width: 104,
+                      fit: BoxFit.contain,
+                    ),
+                  )
+                : Image.asset(
+                    'assets/branding/edusol-logo.png',
+                    width: 104,
+                    fit: BoxFit.contain,
+                  ),
             const SizedBox(width: 12),
           ],
           Expanded(

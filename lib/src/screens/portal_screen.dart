@@ -408,6 +408,7 @@ class _PortalScreenState extends State<PortalScreen> {
       'dob',
       'birth_certificate',
       'blood_group',
+      'phone',
       'email',
       'religion',
       'gender',
@@ -423,14 +424,18 @@ class _PortalScreenState extends State<PortalScreen> {
       'father_name_english',
       'father_name_bangla',
       'father_nid',
+      'father_phone',
       'father_occupation',
       'father_monthly_income',
       'mother_name_english',
       'mother_name_bangla',
       'mother_nid',
+      'mother_phone',
       'mother_occupation',
       'mother_monthly_income',
       'local_guardian_name',
+      'local_guardian_phone',
+      'sms_phone',
     ];
     final controllers = <String, TextEditingController>{
       for (final key in editableFields)
@@ -443,6 +448,7 @@ class _PortalScreenState extends State<PortalScreen> {
       'dob': 'Date of birth',
       'birth_certificate': 'Birth certificate',
       'blood_group': 'Blood group',
+      'phone': 'Student mobile',
       'email': 'Email',
       'religion': 'Religion',
       'gender': 'Gender',
@@ -458,14 +464,18 @@ class _PortalScreenState extends State<PortalScreen> {
       'father_name_english': 'Father name (English)',
       'father_name_bangla': 'Father name (Bangla)',
       'father_nid': 'Father NID',
+      'father_phone': 'Father mobile',
       'father_occupation': 'Father occupation',
       'father_monthly_income': 'Father monthly income',
       'mother_name_english': 'Mother name (English)',
       'mother_name_bangla': 'Mother name (Bangla)',
       'mother_nid': 'Mother NID',
+      'mother_phone': 'Mother mobile',
       'mother_occupation': 'Mother occupation',
       'mother_monthly_income': 'Mother monthly income',
       'local_guardian_name': 'Local guardian name',
+      'local_guardian_phone': 'Local guardian mobile',
+      'sms_phone': 'SMS mobile',
     };
     Widget field(String key) {
       final label = labels[key]!;
