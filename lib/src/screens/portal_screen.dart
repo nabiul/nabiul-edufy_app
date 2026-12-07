@@ -1021,6 +1021,16 @@ class _StudentSummary extends StatelessWidget {
                 icon: Icons.school_outlined,
               ),
               _StudentInfo(
+                label: 'Current Roll No.',
+                value: '${_currentCycle(student)?['roll_no'] ?? 'N/A'}',
+                icon: Icons.format_list_numbered_rounded,
+              ),
+              _StudentInfo(
+                label: 'Current Session',
+                value: '${_currentCycle(student)?['year_name'] ?? 'N/A'}',
+                icon: Icons.event_available_outlined,
+              ),
+              _StudentInfo(
                 label: 'Phone',
                 value: '${student['phone'] ?? 'N/A'}',
                 icon: Icons.phone_outlined,

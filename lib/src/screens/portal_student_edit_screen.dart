@@ -27,7 +27,7 @@ class PortalStudentEditScreen extends StatefulWidget {
 class _PortalStudentEditScreenState extends State<PortalStudentEditScreen> {
   static const editableFields = [
     'name_english', 'name_bangla', 'dob', 'birth_certificate', 'blood_group',
-    'phone', 'email', 'religion', 'gender', 'nationality',
+    'email', 'religion', 'gender', 'nationality',
     'present_village', 'present_upazila', 'present_post_office',
     'present_district', 'permanent_village', 'permanent_upazila',
     'permanent_post_office', 'permanent_district', 'father_name_english',
@@ -50,7 +50,6 @@ class _PortalStudentEditScreenState extends State<PortalStudentEditScreen> {
     'dob': 'Date of Birth',
     'birth_certificate': 'Birth certificate',
     'blood_group': 'Blood group',
-    'phone': "Student's mobile",
     'email': 'Email',
     'religion': 'Religion',
     'gender': 'Gender',
