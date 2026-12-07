@@ -60,6 +60,11 @@ class ApiClient {
     return AppUser.fromJson(body['data'] as Map<String, dynamic>);
   }
 
+  Future<AppUser> updateProfile(String token, Map<String, dynamic> data) async {
+    final body = await _put('/profile', token, data);
+    return AppUser.fromJson(body['data'] as Map<String, dynamic>);
+  }
+
   Future<DashboardData> dashboard(String token) async {
     final response = await _client.get(
       Uri.parse('${ApiConfig.baseUrl}/dashboard'),
@@ -296,6 +301,37 @@ class ApiClient {
 
   Future<void> saveMarks(String token, Map<String, dynamic> data) async {
     await _put('/academic/marks', token, data);
+  }
+
+  Future<List<dynamic>> classTestOptions(String token) async {
+    final body = await _get('/academic/class-tests/options', token);
+    return body['data'] as List<dynamic>;
+  }
+
+  Future<Map<String, dynamic>> classTestSheet(
+    String token, {
+    required int yearId,
+    required int levelId,
+    required int sectionId,
+    required int subjectId,
+    int? testId,
+  }) async {
+    final body = await _get(
+      '/academic/class-tests',
+      token,
+      query: {
+        'year_id': '$yearId',
+        'level_id': '$levelId',
+        'section_id': '$sectionId',
+        'subject_id': '$subjectId',
+        if (testId != null) 'test_id': '$testId',
+      },
+    );
+    return (body['data'] as Map).cast<String, dynamic>();
+  }
+
+  Future<void> saveClassTest(String token, Map<String, dynamic> data) async {
+    await _post('/academic/class-tests', token, data);
   }
 
   Future<List<dynamic>> transcripts(

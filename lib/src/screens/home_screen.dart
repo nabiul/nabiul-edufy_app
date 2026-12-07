@@ -350,8 +350,101 @@ class _HomeScreenState extends State<HomeScreen> {
         canCreate: _user!.canCreateEnquiry,
         canEdit: _user!.canEditEnquiry,
       ),
-      _ => _ProfileTab(user: _user!, onLogout: _logout),
+      _ => _ProfileTab(
+        user: _user!,
+        onLogout: _logout,
+        onEdit: _editOwnProfile,
+      ),
     };
+  }
+
+  Future<void> _editOwnProfile() async {
+    final user = _user;
+    if (user == null) return;
+    final first = TextEditingController(text: user.fullName.split(' ').first);
+    final last = TextEditingController(
+      text: user.fullName.split(' ').skip(1).join(' '),
+    );
+    final email = TextEditingController(text: user.email ?? '');
+    final phone = TextEditingController(text: user.phone ?? '');
+    final address = TextEditingController(text: user.address ?? '');
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Edit profile'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: first,
+                decoration: const InputDecoration(labelText: 'First name'),
+              ),
+              TextField(
+                controller: last,
+                decoration: const InputDecoration(labelText: 'Last name'),
+              ),
+              TextField(
+                controller: email,
+                keyboardType: TextInputType.emailAddress,
+                decoration: const InputDecoration(labelText: 'Email'),
+              ),
+              TextField(
+                controller: phone,
+                keyboardType: TextInputType.phone,
+                decoration: const InputDecoration(labelText: 'Phone'),
+              ),
+              TextField(
+                controller: address,
+                decoration: const InputDecoration(labelText: 'Address'),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () async {
+              try {
+                await widget.apiClient.updateProfile(widget.token, {
+                  'first_name': first.text.trim(),
+                  'last_name': last.text.trim().isEmpty
+                      ? null
+                      : last.text.trim(),
+                  'email': email.text.trim().isEmpty ? null : email.text.trim(),
+                  'phone': phone.text.trim().isEmpty ? null : phone.text.trim(),
+                  'address': address.text.trim().isEmpty
+                      ? null
+                      : address.text.trim(),
+                });
+                if (dialogContext.mounted) Navigator.pop(dialogContext, true);
+              } on ApiException catch (error) {
+                if (dialogContext.mounted)
+                  ScaffoldMessenger.of(
+                    dialogContext,
+                  ).showSnackBar(SnackBar(content: Text(error.message)));
+              }
+            },
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+    first.dispose();
+    last.dispose();
+    email.dispose();
+    phone.dispose();
+    address.dispose();
+    if (saved == true && mounted) {
+      await _load();
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Profile updated successfully.')),
+        );
+    }
   }
 
   List<int> get _visibleTabs => [
@@ -918,10 +1011,15 @@ class _SummaryMetric extends StatelessWidget {
 }
 
 class _ProfileTab extends StatelessWidget {
-  const _ProfileTab({required this.user, required this.onLogout});
+  const _ProfileTab({
+    required this.user,
+    required this.onLogout,
+    required this.onEdit,
+  });
 
   final AppUser user;
   final VoidCallback onLogout;
+  final VoidCallback onEdit;
 
   @override
   Widget build(BuildContext context) {
@@ -1010,6 +1108,12 @@ class _ProfileTab extends StatelessWidget {
                   ],
                 ),
               ),
+              IconButton(
+                onPressed: onEdit,
+                color: Colors.white,
+                tooltip: 'Edit profile',
+                icon: const Icon(Icons.edit_outlined),
+              ),
             ],
           ),
         ),
@@ -1043,6 +1147,12 @@ class _ProfileTab extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 24),
+        OutlinedButton.icon(
+          onPressed: onEdit,
+          icon: const Icon(Icons.edit_outlined),
+          label: const Text('Edit profile'),
+        ),
+        const SizedBox(height: 10),
         OutlinedButton.icon(
           onPressed: onLogout,
           icon: const Icon(Icons.logout_rounded),

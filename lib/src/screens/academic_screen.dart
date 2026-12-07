@@ -12,6 +12,7 @@ import 'attendance_screen.dart';
 import 'academic_setup_screen.dart';
 import 'fees_screen.dart';
 import 'academic_results_screen.dart';
+import 'class_test_screen.dart';
 
 class AcademicScreen extends StatefulWidget {
   const AcademicScreen({
@@ -254,6 +255,15 @@ class _AcademicScreenState extends State<AcademicScreen> {
                   ),
               ],
             ),
+            if (widget.canEnterMarks) ...[
+              const SizedBox(height: 10),
+              _AcademicAction(
+                title: 'Class Test Marks',
+                subtitle: 'Enter marks for assigned subjects',
+                icon: Icons.assignment_turned_in_outlined,
+                onTap: _openClassTests,
+              ),
+            ],
           ],
           if (widget.canManageSessions ||
               widget.canCreateClass ||
@@ -551,6 +561,15 @@ class _AcademicScreenState extends State<AcademicScreen> {
           canUpdateMarks: widget.canUpdateMarks,
           transcriptMode: transcriptMode,
         ),
+      ),
+    );
+  }
+
+  Future<void> _openClassTests() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) =>
+            ClassTestScreen(apiClient: widget.apiClient, token: widget.token),
       ),
     );
   }
