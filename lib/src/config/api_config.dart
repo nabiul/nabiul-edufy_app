@@ -8,6 +8,7 @@ abstract final class ApiConfig {
 
     // Use the live API by default. Local development can still override this
     // with --dart-define=API_BASE_URL=... or from the login screen settings.
+    //return 'http://10.226.146.22/nabiul-edufy/api/v1';
     return 'https://bgpsjashore.edu.bd/api/v1';
   }
 

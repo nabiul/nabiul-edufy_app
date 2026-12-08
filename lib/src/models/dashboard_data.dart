@@ -11,6 +11,8 @@ class DashboardData {
     this.accountCount = 0,
     this.feesCollectedThisMonth = 0,
     this.studentsByClass = const [],
+    this.teacherClasses = const [],
+    this.teacherSubjects = const [],
   });
 
   final String greeting;
@@ -22,6 +24,8 @@ class DashboardData {
   final int accountCount;
   final double feesCollectedThisMonth;
   final List<ClassStudentCount> studentsByClass;
+  final List<TeacherClassInfo> teacherClasses;
+  final List<TeacherSubjectInfo> teacherSubjects;
 
   factory DashboardData.fromJson(Map<String, dynamic> json) {
     final site = json['site'] as Map<String, dynamic>? ?? const {};
@@ -42,8 +46,62 @@ class DashboardData {
             (item) => ClassStudentCount.fromJson(item as Map<String, dynamic>),
           )
           .toList(),
+      teacherClasses: (json['teacher_classes'] as List<dynamic>? ?? const [])
+          .map(
+            (item) => TeacherClassInfo.fromJson(item as Map<String, dynamic>),
+          )
+          .toList(),
+      teacherSubjects: (json['teacher_subjects'] as List<dynamic>? ?? const [])
+          .map(
+            (item) => TeacherSubjectInfo.fromJson(item as Map<String, dynamic>),
+          )
+          .toList(),
     );
   }
+}
+
+class TeacherClassInfo {
+  const TeacherClassInfo({
+    required this.yearName,
+    required this.className,
+    required this.sectionName,
+    required this.studentCount,
+  });
+
+  final String yearName;
+  final String className;
+  final String sectionName;
+  final int studentCount;
+
+  factory TeacherClassInfo.fromJson(Map<String, dynamic> json) =>
+      TeacherClassInfo(
+        yearName: json['year_name'] as String? ?? '',
+        className: json['class_name'] as String? ?? '',
+        sectionName: json['section_name'] as String? ?? '',
+        studentCount: (json['student_count'] as num?)?.toInt() ?? 0,
+      );
+}
+
+class TeacherSubjectInfo {
+  const TeacherSubjectInfo({
+    required this.yearName,
+    required this.className,
+    required this.sectionName,
+    required this.subjectName,
+  });
+
+  final String yearName;
+  final String className;
+  final String sectionName;
+  final String subjectName;
+
+  factory TeacherSubjectInfo.fromJson(Map<String, dynamic> json) =>
+      TeacherSubjectInfo(
+        yearName: json['year_name'] as String? ?? '',
+        className: json['class_name'] as String? ?? '',
+        sectionName: json['section_name'] as String? ?? '',
+        subjectName: json['subject_name'] as String? ?? '',
+      );
 }
 
 class ClassStudentCount {

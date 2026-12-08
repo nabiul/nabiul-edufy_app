@@ -282,12 +282,22 @@ class _HomeScreenState extends State<HomeScreen> {
       return _ErrorState(message: _error!, onRetry: _load);
     }
     return switch (_tabIndex) {
-      0 => _DashboardTab(
-        dashboard: _dashboard!,
-        onRefresh: _load,
-        onNavigate: (index) => setState(() => _tabIndex = index),
-        canViewOptionalCourses: _user!.canViewOptionalCourses,
-      ),
+      0 =>
+        _isTeacher
+            ? _TeacherDashboardTab(
+                dashboard: _dashboard!,
+                onRefresh: _load,
+                onNavigate: (index) => setState(() => _tabIndex = index),
+                canViewAcademic: _user!.canViewAcademic,
+                canEnterMarks: _user!.canEnterMarks,
+                canManageAttendance: _user!.canManageAttendance,
+              )
+            : _DashboardTab(
+                dashboard: _dashboard!,
+                onRefresh: _load,
+                onNavigate: (index) => setState(() => _tabIndex = index),
+                canViewOptionalCourses: _user!.canViewOptionalCourses,
+              ),
       1 => AcademicScreen(
         apiClient: widget.apiClient,
         token: widget.token,
@@ -357,6 +367,10 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     };
   }
+
+  bool get _isTeacher =>
+      _user?.roles.any((role) => role.trim().toLowerCase() == 'teacher') ??
+      false;
 
   Future<void> _editOwnProfile() async {
     final user = _user;
@@ -639,6 +653,11 @@ class _DashboardTab extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 26),
+          if (dashboard.teacherClasses.isNotEmpty ||
+              dashboard.teacherSubjects.isNotEmpty) ...[
+            _TeacherDashboardSections(dashboard: dashboard),
+            const SizedBox(height: 24),
+          ],
           Row(
             children: [
               Expanded(
@@ -755,6 +774,303 @@ class _DashboardTab extends StatelessWidget {
           _ClassStudentChart(data: dashboard.studentsByClass),
         ],
       ),
+    );
+  }
+}
+
+class _TeacherDashboardTab extends StatelessWidget {
+  const _TeacherDashboardTab({
+    required this.dashboard,
+    required this.onRefresh,
+    required this.onNavigate,
+    required this.canViewAcademic,
+    required this.canEnterMarks,
+    required this.canManageAttendance,
+  });
+
+  final DashboardData dashboard;
+  final Future<void> Function() onRefresh;
+  final ValueChanged<int> onNavigate;
+  final bool canViewAcademic;
+  final bool canEnterMarks;
+  final bool canManageAttendance;
+
+  @override
+  Widget build(BuildContext context) {
+    final students = dashboard.teacherClasses.fold<int>(
+      0,
+      (total, item) => total + item.studentCount,
+    );
+    return RefreshIndicator(
+      onRefresh: onRefresh,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 36),
+        children: [
+          Container(
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [Color(0xFF0D5962), Color(0xFF159A91)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              borderRadius: BorderRadius.circular(28),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x24159591),
+                  blurRadius: 24,
+                  offset: Offset(0, 12),
+                ),
+              ],
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'TEACHER WORKSPACE',
+                  style: TextStyle(
+                    color: Colors.white70,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 1.2,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  dashboard.greeting,
+                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                const Text(
+                  'Your classes and assigned subjects in one place',
+                  style: TextStyle(color: Colors.white70, fontSize: 14),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 18),
+          Card(
+            elevation: 0,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(22),
+              side: const BorderSide(color: Color(0xFFE3E9F2)),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 18),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 18),
+                    child: Text(
+                      'Teaching overview',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _TeacherMetric(
+                          label: 'Classes',
+                          value: '${dashboard.teacherClasses.length}',
+                          icon: Icons.class_rounded,
+                          color: const Color(0xFF3D5AF1),
+                        ),
+                      ),
+                      const _MetricDivider(),
+                      Expanded(
+                        child: _TeacherMetric(
+                          label: 'Subjects',
+                          value: '${dashboard.teacherSubjects.length}',
+                          icon: Icons.menu_book_rounded,
+                          color: const Color(0xFF0B9B8E),
+                        ),
+                      ),
+                      const _MetricDivider(),
+                      Expanded(
+                        child: _TeacherMetric(
+                          label: 'Students',
+                          value: '$students',
+                          icon: Icons.groups_rounded,
+                          color: const Color(0xFFD27B13),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 26),
+          _TeacherDashboardSections(dashboard: dashboard),
+          if (dashboard.studentsByClass.isNotEmpty) ...[
+            const SizedBox(height: 18),
+            Text(
+              'Student overview',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            const SizedBox(height: 10),
+            _ClassStudentChart(data: dashboard.studentsByClass),
+          ],
+          if (canViewAcademic || canEnterMarks || canManageAttendance) ...[
+            const SizedBox(height: 18),
+            Text(
+              'Quick actions',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: [
+                if (canViewAcademic)
+                  OutlinedButton.icon(
+                    onPressed: () => onNavigate(1),
+                    icon: const Icon(Icons.groups_rounded),
+                    label: const Text('My students'),
+                  ),
+                if (canEnterMarks)
+                  OutlinedButton.icon(
+                    onPressed: () => onNavigate(1),
+                    icon: const Icon(Icons.edit_note_rounded),
+                    label: const Text('Enter marks'),
+                  ),
+                if (canManageAttendance)
+                  OutlinedButton.icon(
+                    onPressed: () => onNavigate(1),
+                    icon: const Icon(Icons.fact_check_rounded),
+                    label: const Text('Attendance'),
+                  ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _TeacherMetric extends StatelessWidget {
+  const _TeacherMetric({
+    required this.label,
+    required this.value,
+    required this.icon,
+    required this.color,
+  });
+
+  final String label;
+  final String value;
+  final IconData icon;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Container(
+        width: 42,
+        height: 42,
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: .12),
+          shape: BoxShape.circle,
+        ),
+        child: Icon(icon, color: color, size: 22),
+      ),
+      const SizedBox(height: 9),
+      Text(
+        value,
+        style: TextStyle(
+          color: color,
+          fontSize: 23,
+          height: 1,
+          fontWeight: FontWeight.w900,
+        ),
+      ),
+      const SizedBox(height: 6),
+      Text(
+        label,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(
+          color: Colors.grey.shade700,
+          fontSize: 12,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    ],
+  );
+}
+
+class _MetricDivider extends StatelessWidget {
+  const _MetricDivider();
+
+  @override
+  Widget build(BuildContext context) =>
+      Container(width: 1, height: 72, color: const Color(0xFFE3E9F2));
+}
+
+class _TeacherDashboardSections extends StatelessWidget {
+  const _TeacherDashboardSections({required this.dashboard});
+
+  final DashboardData dashboard;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (dashboard.teacherClasses.isNotEmpty) ...[
+          Text('My Classes', style: Theme.of(context).textTheme.titleLarge),
+          const SizedBox(height: 10),
+          ...dashboard.teacherClasses.map(
+            (item) => Card(
+              margin: const EdgeInsets.only(bottom: 8),
+              child: ListTile(
+                leading: const CircleAvatar(
+                  backgroundColor: Color(0xFFEEF1FF),
+                  child: Icon(Icons.class_rounded, color: Color(0xFF3D5AF1)),
+                ),
+                title: Text('${item.className} · ${item.sectionName}'),
+                subtitle: Text(item.yearName),
+                trailing: Text(
+                  '${item.studentCount} students',
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ),
+            ),
+          ),
+        ],
+        if (dashboard.teacherSubjects.isNotEmpty) ...[
+          if (dashboard.teacherClasses.isNotEmpty) const SizedBox(height: 12),
+          Text('My Subjects', style: Theme.of(context).textTheme.titleLarge),
+          const SizedBox(height: 10),
+          ...dashboard.teacherSubjects.map(
+            (item) => Card(
+              margin: const EdgeInsets.only(bottom: 8),
+              child: ListTile(
+                leading: const CircleAvatar(
+                  backgroundColor: Color(0xFFE8F8F5),
+                  child: Icon(
+                    Icons.menu_book_rounded,
+                    color: Color(0xFF0B9B8E),
+                  ),
+                ),
+                title: Text(item.subjectName),
+                subtitle: Text(
+                  '${item.className} · ${item.sectionName} · ${item.yearName}',
+                ),
+              ),
+            ),
+          ),
+        ],
+      ],
     );
   }
 }

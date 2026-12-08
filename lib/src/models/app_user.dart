@@ -1,16 +1,10 @@
 class AppUser {
-  static const _optionalCourseAdminRoles = {
-    'developer',
-    'global',
-    'master',
-    'super admin',
-  };
-
   const AppUser({
     required this.id,
     required this.fullName,
     required this.username,
     required this.roles,
+    required this.permissions,
     required this.abilities,
     this.email,
     this.phone,
@@ -26,46 +20,45 @@ class AppUser {
   final String? address;
   final String? image;
   final List<String> roles;
+  final List<String> permissions;
   final Map<String, bool> abilities;
+
+  bool get isPrivileged => roles.any(
+    (role) => const {
+      'developer',
+      'super admin',
+      'master',
+      'global',
+    }.contains(role.trim().toLowerCase()),
+  );
+
+  /// Uses the same permission names configured in the web application.
+  bool hasPermission(String permission) =>
+      isPrivileged || permissions.any((item) => item.trim() == permission);
 
   bool get isPortalUser => abilities['portal_access'] ?? false;
   bool get canEditPortalProfile => abilities['portal_profile_edit'] ?? false;
 
-  bool get _hasOptionalCourseAdminRole => roles.any(
-    (role) => _optionalCourseAdminRoles.contains(role.trim().toLowerCase()),
-  );
-
-  bool get canCollectFees => abilities['collect_fees'] ?? false;
-  bool get canCreateDeposit => abilities['create_deposit'] ?? false;
-  bool get canCreateWithdrawal => abilities['create_withdrawal'] ?? false;
-  bool get canCreateTransfer => abilities['create_transfer'] ?? false;
-  bool get canCreateFeePurpose => abilities['create_fee_purpose'] ?? false;
-  bool get canEditFeePurpose => abilities['edit_fee_purpose'] ?? false;
-  bool get canDeleteFeePurpose => abilities['delete_fee_purpose'] ?? false;
-  bool get canCreateFeeTemplate => abilities['create_fee_template'] ?? false;
-  bool get canEditFeeTemplate => abilities['edit_fee_template'] ?? false;
-  bool get canDeleteFeeTemplate => abilities['delete_fee_template'] ?? false;
-  bool get canViewOptionalCourses =>
-      _hasOptionalCourseAdminRole ||
-      (abilities['view_optional_courses'] ?? false);
-  bool get canCreateOptionalCourse =>
-      _hasOptionalCourseAdminRole ||
-      (abilities['create_optional_course'] ?? false);
-  bool get canEditOptionalCourse =>
-      _hasOptionalCourseAdminRole ||
-      (abilities['edit_optional_course'] ?? false);
-  bool get canDeleteOptionalCourse =>
-      _hasOptionalCourseAdminRole ||
-      (abilities['delete_optional_course'] ?? false);
+  bool get canCollectFees => hasPermission('fee collection');
+  bool get canCreateDeposit => hasPermission('deposit create');
+  bool get canCreateWithdrawal => hasPermission('withdraw create');
+  bool get canCreateTransfer => hasPermission('transfer create');
+  bool get canCreateFeePurpose => hasPermission('fee purpose create');
+  bool get canEditFeePurpose => hasPermission('fee purpose edit');
+  bool get canDeleteFeePurpose => hasPermission('fee purpose delete');
+  bool get canCreateFeeTemplate => hasPermission('fee setup create');
+  bool get canEditFeeTemplate => hasPermission('fee setup edit');
+  bool get canDeleteFeeTemplate => hasPermission('fee setup delete');
+  bool get canViewOptionalCourses => hasPermission('optional course view');
+  bool get canCreateOptionalCourse => hasPermission('optional course create');
+  bool get canEditOptionalCourse => hasPermission('optional course edit');
+  bool get canDeleteOptionalCourse => hasPermission('optional course delete');
   bool get canManageOptionalCourseEnrollment =>
-      _hasOptionalCourseAdminRole ||
-      (abilities['manage_optional_course_enrollment'] ?? false);
+      hasPermission('optional course enrollment');
   bool get canCollectOptionalCourseFees =>
-      _hasOptionalCourseAdminRole ||
-      (abilities['collect_optional_course_fees'] ?? false);
+      hasPermission('optional course fee collection');
   bool get canViewOptionalCourseReport =>
-      _hasOptionalCourseAdminRole ||
-      (abilities['view_optional_course_report'] ?? false);
+      hasPermission('optional course report');
   bool get canManageFees =>
       canCreateFeePurpose ||
       canEditFeePurpose ||
@@ -73,14 +66,12 @@ class AppUser {
       canCreateFeeTemplate ||
       canEditFeeTemplate ||
       canDeleteFeeTemplate;
-  bool get canCreateAccount => abilities['create_account'] ?? false;
-  bool get canEditAccount => abilities['edit_account'] ?? false;
-  bool get canDeleteAccount => abilities['delete_account'] ?? false;
-  bool get canCreateAccountPurpose =>
-      abilities['create_account_purpose'] ?? false;
-  bool get canEditAccountPurpose => abilities['edit_account_purpose'] ?? false;
-  bool get canDeleteAccountPurpose =>
-      abilities['delete_account_purpose'] ?? false;
+  bool get canCreateAccount => hasPermission('bank create');
+  bool get canEditAccount => hasPermission('bank edit');
+  bool get canDeleteAccount => hasPermission('bank delete');
+  bool get canCreateAccountPurpose => hasPermission('purpose create');
+  bool get canEditAccountPurpose => hasPermission('purpose edit');
+  bool get canDeleteAccountPurpose => hasPermission('purpose delete');
   bool get canManageAccounts =>
       canCreateAccount ||
       canEditAccount ||
@@ -88,32 +79,54 @@ class AppUser {
       canCreateAccountPurpose ||
       canEditAccountPurpose ||
       canDeleteAccountPurpose;
-  bool get canCreateStudent => abilities['create_student'] ?? false;
-  bool get canViewAcademic => abilities['view_academic'] ?? false;
-  bool get canViewFees => abilities['view_fees'] ?? false;
-  bool get canViewAccounts => abilities['view_accounts'] ?? false;
-  bool get canViewEnquiries => abilities['view_enquiries'] ?? false;
-  bool get canEnterMarks => abilities['mark_entry'] ?? false;
-  bool get canUpdateMarks => abilities['mark_update'] ?? false;
-  bool get canViewTranscript => abilities['view_transcript'] ?? false;
-  bool get canEditStudent => abilities['edit_student'] ?? false;
-  bool get canManageAttendance => abilities['manage_attendance'] ?? false;
-  bool get canManageSessions => abilities['manage_sessions'] ?? false;
-  bool get canCreateClass => abilities['create_class'] ?? false;
-  bool get canEditClass => abilities['edit_class'] ?? false;
-  bool get canCreateSection => abilities['create_section'] ?? false;
-  bool get canEditSection => abilities['edit_section'] ?? false;
-  bool get canPromoteStudent => abilities['promote_student'] ?? false;
-  bool get canTransferStudent => abilities['transfer_student'] ?? false;
+  bool get canCreateStudent => hasPermission('student create');
+  bool get canViewAcademic =>
+      isPrivileged ||
+      [
+        'class view',
+        'section view',
+        'student view',
+        'mark entry',
+        'attendance',
+        'routine view',
+      ].any(hasPermission);
+  bool get canViewFees =>
+      isPrivileged ||
+      [
+        'fee collection',
+        'fee setup view',
+        'fee report',
+      ].any(hasPermission);
+  bool get canViewAccounts =>
+      isPrivileged ||
+      [
+        'bank view',
+        'deposit view',
+        'withdraw view',
+        'transfer view',
+      ].any(hasPermission);
+  bool get canViewEnquiries => hasPermission('enquiry view');
+  bool get canEnterMarks => hasPermission('mark entry');
+  bool get canUpdateMarks => hasPermission('mark update');
+  bool get canViewTranscript => hasPermission('transcript');
+  bool get canEditStudent => hasPermission('student edit');
+  bool get canManageAttendance => hasPermission('attendance');
+  bool get canManageSessions => isPrivileged;
+  bool get canCreateClass => hasPermission('class create');
+  bool get canEditClass => hasPermission('class edit');
+  bool get canCreateSection => hasPermission('section create');
+  bool get canEditSection => hasPermission('section edit');
+  bool get canPromoteStudent => hasPermission('promotion create');
+  bool get canTransferStudent => hasPermission('student edit');
   bool get canManageAcademicSetup =>
       canManageSessions ||
       canCreateClass ||
       canEditClass ||
       canCreateSection ||
       canEditSection;
-  bool get canViewEnquiry => abilities['view_enquiry'] ?? false;
-  bool get canCreateEnquiry => abilities['create_enquiry'] ?? false;
-  bool get canEditEnquiry => abilities['edit_enquiry'] ?? false;
+  bool get canViewEnquiry => hasPermission('enquiry view');
+  bool get canCreateEnquiry => hasPermission('enquiry create');
+  bool get canEditEnquiry => hasPermission('enquiry edit');
 
   factory AppUser.fromJson(Map<String, dynamic> json) => AppUser(
     id: json['id'] as int,
@@ -125,6 +138,9 @@ class AppUser {
     image: json['image'] as String?,
     roles: (json['roles'] as List<dynamic>? ?? const [])
         .map((role) => role.toString())
+        .toList(),
+    permissions: (json['permissions'] as List<dynamic>? ?? const [])
+        .map((permission) => permission.toString())
         .toList(),
     abilities: (json['abilities'] as Map<String, dynamic>? ?? const {}).map(
       (key, value) => MapEntry(key, value == true),

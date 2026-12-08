@@ -12,7 +12,7 @@ import 'attendance_screen.dart';
 import 'academic_setup_screen.dart';
 import 'fees_screen.dart';
 import 'academic_results_screen.dart';
-import 'class_test_screen.dart';
+import 'class_test_index_screen.dart';
 
 class AcademicScreen extends StatefulWidget {
   const AcademicScreen({
@@ -568,8 +568,10 @@ class _AcademicScreenState extends State<AcademicScreen> {
   Future<void> _openClassTests() async {
     await Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) =>
-            ClassTestScreen(apiClient: widget.apiClient, token: widget.token),
+        builder: (_) => ClassTestIndexScreen(
+          apiClient: widget.apiClient,
+          token: widget.token,
+        ),
       ),
     );
   }

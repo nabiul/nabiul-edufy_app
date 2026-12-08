@@ -308,6 +308,11 @@ class ApiClient {
     return body['data'] as List<dynamic>;
   }
 
+  Future<List<dynamic>> classTestIndex(String token) async {
+    final body = await _get('/academic/class-tests/index', token);
+    return body['data'] as List<dynamic>;
+  }
+
   Future<Map<String, dynamic>> classTestSheet(
     String token, {
     required int yearId,

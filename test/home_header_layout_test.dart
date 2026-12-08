@@ -69,6 +69,7 @@ class _HomeApiClient extends ApiClient {
     fullName: 'Developer',
     username: 'developer',
     roles: ['developer'],
+    permissions: [],
     abilities: {},
   );
 
