@@ -28,7 +28,7 @@ class _ClassTestScreenState extends State<ClassTestScreen> {
   String? _error;
   final _name = TextEditingController();
   final _date = TextEditingController(text: _today());
-  final _fullMarks = TextEditingController(text: '20');
+  final _fullMarks = TextEditingController(text: '15');
   String _type = 'CT';
   final Map<int, TextEditingController> _marks = {};
   final Set<int> _absent = {};
@@ -545,7 +545,7 @@ class _ClassTestScreenState extends State<ClassTestScreen> {
                                 _name.clear();
                                 _date.text = _today();
                                 _type = 'CT';
-                                _fullMarks.text = '20';
+                                _fullMarks.text = '15';
                               }
                             });
                             _loadSheet();
@@ -589,8 +589,14 @@ class _ClassTestScreenState extends State<ClassTestScreen> {
                                       ),
                                     ],
                                     onChanged: (value) {
-                                      if (value != null)
-                                        setState(() => _type = value);
+                                      if (value != null) {
+                                        setState(() {
+                                          _type = value;
+                                          _fullMarks.text =
+                                              value == 'ST' ? '5' : '15';
+                                        });
+                                        _clampAllMarks();
+                                      }
                                     },
                                   ),
                                 ),
