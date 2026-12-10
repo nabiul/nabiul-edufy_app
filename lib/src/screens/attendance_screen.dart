@@ -215,150 +215,155 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
           ),
         ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-        children: [
-          _AttendanceOption(
-            label: 'Session',
-            value: _yearId,
-            options: widget.years,
-            onChanged: (value) => setState(() {
-              _yearId = value;
-              _register = null;
-            }),
-          ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: _AttendanceOption(
-                  label: 'Class',
-                  value: _levelId,
-                  options: widget.levels,
-                  onChanged: (value) {
-                    setState(() {
-                      _levelId = value;
-                      _sectionId = null;
-                    });
-                    _loadSections(value);
-                  },
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: _loadingSections
-                    ? const Center(child: CircularProgressIndicator())
-                    : _AttendanceOption(
-                        label: 'Section',
-                        value: _sectionId,
-                        options: _sections,
-                        onChanged: (value) => setState(() {
-                          _sectionId = value;
-                          _register = null;
-                        }),
-                      ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          ListTile(
-            shape: RoundedRectangleBorder(
-              side: BorderSide(color: Theme.of(context).colorScheme.outline),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            title: const Text('Attendance date'),
-            subtitle: Text(_date),
-            trailing: const Icon(Icons.calendar_month_outlined),
-            onTap: _pickDate,
-          ),
-          const SizedBox(height: 12),
-          FilledButton.icon(
-            onPressed: _loading ? null : _loadRegister,
-            icon: _loading
-                ? const SizedBox.square(
-                    dimension: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.search_rounded),
-            label: const Text('Load students'),
-          ),
-          if (register != null) ...[
-            const SizedBox(height: 20),
-            _AttendanceSummary(
-              total: register.total,
-              present: _presentIds.length,
+      body: SafeArea(
+        bottom: true,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
+          children: [
+            _AttendanceOption(
+              label: 'Session',
+              value: _yearId,
+              options: widget.years,
+              onChanged: (value) => setState(() {
+                _yearId = value;
+                _register = null;
+              }),
             ),
             const SizedBox(height: 10),
             Row(
               children: [
-                TextButton(
-                  onPressed: () => setState(
-                    () => _presentIds = register.students
-                        .map((student) => student.id)
-                        .toSet(),
+                Expanded(
+                  child: _AttendanceOption(
+                    label: 'Class',
+                    value: _levelId,
+                    options: widget.levels,
+                    onChanged: (value) {
+                      setState(() {
+                        _levelId = value;
+                        _sectionId = null;
+                      });
+                      _loadSections(value);
+                    },
                   ),
-                  child: const Text('Mark all present'),
                 ),
-                TextButton(
-                  onPressed: () => setState(() => _presentIds.clear()),
-                  child: const Text('Clear all'),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: _loadingSections
+                      ? const Center(child: CircularProgressIndicator())
+                      : _AttendanceOption(
+                          label: 'Section',
+                          value: _sectionId,
+                          options: _sections,
+                          onChanged: (value) => setState(() {
+                            _sectionId = value;
+                            _register = null;
+                          }),
+                        ),
                 ),
               ],
             ),
-            if (register.students.isEmpty)
-              const Padding(
-                padding: EdgeInsets.all(24),
-                child: Center(child: Text('No students found in this class.')),
-              )
-            else
-              ...register.students.map(
-                (student) => Card(
-                  margin: const EdgeInsets.only(bottom: 8),
-                  child: ListTile(
-                    leading: Checkbox(
-                      value: _presentIds.contains(student.id),
-                      onChanged: (value) => setState(() {
-                        if (value == true) {
-                          _presentIds.add(student.id);
-                        } else {
-                          _presentIds.remove(student.id);
-                        }
-                      }),
-                    ),
-                    title: Text(student.name),
-                    subtitle: Text(
-                      'Roll ${student.rollNo ?? '-'} • ${student.registrationNo}'
-                      '${_remarks[student.id]?.isNotEmpty == true ? '\n${_remarks[student.id]}' : ''}',
-                    ),
-                    isThreeLine: _remarks[student.id]?.isNotEmpty == true,
-                    trailing: IconButton(
-                      tooltip: 'Add remark',
-                      onPressed: () => _editRemark(student),
-                      icon: const Icon(Icons.note_alt_outlined),
-                    ),
-                    onTap: () => setState(() {
-                      if (_presentIds.contains(student.id)) {
-                        _presentIds.remove(student.id);
-                      } else {
-                        _presentIds.add(student.id);
-                      }
-                    }),
-                  ),
-                ),
+            const SizedBox(height: 10),
+            ListTile(
+              shape: RoundedRectangleBorder(
+                side: BorderSide(color: Theme.of(context).colorScheme.outline),
+                borderRadius: BorderRadius.circular(12),
               ),
+              title: const Text('Attendance date'),
+              subtitle: Text(_date),
+              trailing: const Icon(Icons.calendar_month_outlined),
+              onTap: _pickDate,
+            ),
             const SizedBox(height: 12),
             FilledButton.icon(
-              onPressed: _saving || register.students.isEmpty ? null : _save,
-              icon: _saving
+              onPressed: _loading ? null : _loadRegister,
+              icon: _loading
                   ? const SizedBox.square(
                       dimension: 18,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : const Icon(Icons.save_outlined),
-              label: const Text('Save attendance'),
+                  : const Icon(Icons.search_rounded),
+              label: const Text('Load students'),
             ),
+            if (register != null) ...[
+              const SizedBox(height: 20),
+              _AttendanceSummary(
+                total: register.total,
+                present: _presentIds.length,
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  TextButton(
+                    onPressed: () => setState(
+                      () => _presentIds = register.students
+                          .map((student) => student.id)
+                          .toSet(),
+                    ),
+                    child: const Text('Mark all present'),
+                  ),
+                  TextButton(
+                    onPressed: () => setState(() => _presentIds.clear()),
+                    child: const Text('Clear all'),
+                  ),
+                ],
+              ),
+              if (register.students.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.all(24),
+                  child: Center(
+                    child: Text('No students found in this class.'),
+                  ),
+                )
+              else
+                ...register.students.map(
+                  (student) => Card(
+                    margin: const EdgeInsets.only(bottom: 8),
+                    child: ListTile(
+                      leading: Checkbox(
+                        value: _presentIds.contains(student.id),
+                        onChanged: (value) => setState(() {
+                          if (value == true) {
+                            _presentIds.add(student.id);
+                          } else {
+                            _presentIds.remove(student.id);
+                          }
+                        }),
+                      ),
+                      title: Text(student.name),
+                      subtitle: Text(
+                        'Roll ${student.rollNo ?? '-'} • ${student.registrationNo}'
+                        '${_remarks[student.id]?.isNotEmpty == true ? '\n${_remarks[student.id]}' : ''}',
+                      ),
+                      isThreeLine: _remarks[student.id]?.isNotEmpty == true,
+                      trailing: IconButton(
+                        tooltip: 'Add remark',
+                        onPressed: () => _editRemark(student),
+                        icon: const Icon(Icons.note_alt_outlined),
+                      ),
+                      onTap: () => setState(() {
+                        if (_presentIds.contains(student.id)) {
+                          _presentIds.remove(student.id);
+                        } else {
+                          _presentIds.add(student.id);
+                        }
+                      }),
+                    ),
+                  ),
+                ),
+              const SizedBox(height: 12),
+              FilledButton.icon(
+                onPressed: _saving || register.students.isEmpty ? null : _save,
+                icon: _saving
+                    ? const SizedBox.square(
+                        dimension: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.save_outlined),
+                label: const Text('Save attendance'),
+              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

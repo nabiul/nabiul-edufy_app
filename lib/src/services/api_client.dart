@@ -65,6 +65,19 @@ class ApiClient {
     return AppUser.fromJson(body['data'] as Map<String, dynamic>);
   }
 
+  Future<void> changePassword(
+    String token, {
+    required String currentPassword,
+    required String password,
+    required String passwordConfirmation,
+  }) async {
+    await _put('/password', token, {
+      'current_password': currentPassword,
+      'password': password,
+      'password_confirmation': passwordConfirmation,
+    });
+  }
+
   Future<DashboardData> dashboard(String token) async {
     final response = await _client.get(
       Uri.parse('${ApiConfig.baseUrl}/dashboard'),

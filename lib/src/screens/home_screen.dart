@@ -6,6 +6,7 @@ import '../models/app_user.dart';
 import '../models/dashboard_data.dart';
 import '../services/api_client.dart';
 import 'academic_screen.dart';
+import 'class_test_index_screen.dart';
 import 'accounts_screen.dart';
 import 'fees_screen.dart';
 import 'enquiries_screen.dart';
@@ -291,6 +292,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 canViewAcademic: _user!.canViewAcademic,
                 canEnterMarks: _user!.canEnterMarks,
                 canManageAttendance: _user!.canManageAttendance,
+                onSubjectTap: _openClassTestsForSubject,
               )
             : _DashboardTab(
                 dashboard: _dashboard!,
@@ -364,6 +366,7 @@ class _HomeScreenState extends State<HomeScreen> {
         user: _user!,
         onLogout: _logout,
         onEdit: _editOwnProfile,
+        onChangePassword: _changePassword,
       ),
     };
   }
@@ -371,6 +374,114 @@ class _HomeScreenState extends State<HomeScreen> {
   bool get _isTeacher =>
       _user?.roles.any((role) => role.trim().toLowerCase() == 'teacher') ??
       false;
+
+  Future<void> _openClassTestsForSubject(TeacherSubjectInfo subject) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => ClassTestIndexScreen(
+          apiClient: widget.apiClient,
+          token: widget.token,
+          initialClassName: subject.className,
+          initialSubjectName: subject.subjectName,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _changePassword() async {
+    final current = TextEditingController();
+    final password = TextEditingController();
+    final confirmation = TextEditingController();
+    var saving = false;
+    final changed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Change password'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: current,
+                  obscureText: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Current password',
+                  ),
+                ),
+                TextField(
+                  controller: password,
+                  obscureText: true,
+                  decoration: const InputDecoration(labelText: 'New password'),
+                ),
+                TextField(
+                  controller: confirmation,
+                  obscureText: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Confirm new password',
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: saving
+                  ? null
+                  : () => Navigator.pop(dialogContext, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: saving
+                  ? null
+                  : () async {
+                      if (current.text.isEmpty ||
+                          password.text.length < 8 ||
+                          password.text != confirmation.text) {
+                        ScaffoldMessenger.of(dialogContext).showSnackBar(
+                          const SnackBar(
+                            content: Text(
+                              'Enter the current password and matching password of at least 8 characters.',
+                            ),
+                          ),
+                        );
+                        return;
+                      }
+                      setDialogState(() => saving = true);
+                      try {
+                        await widget.apiClient.changePassword(
+                          widget.token,
+                          currentPassword: current.text,
+                          password: password.text,
+                          passwordConfirmation: confirmation.text,
+                        );
+                        if (dialogContext.mounted)
+                          Navigator.pop(dialogContext, true);
+                      } on ApiException catch (error) {
+                        if (dialogContext.mounted) {
+                          setDialogState(() => saving = false);
+                          ScaffoldMessenger.of(dialogContext).showSnackBar(
+                            SnackBar(content: Text(error.message)),
+                          );
+                        }
+                      }
+                    },
+              child: Text(saving ? 'Saving...' : 'Save password'),
+            ),
+          ],
+        ),
+      ),
+    );
+    current.dispose();
+    password.dispose();
+    confirmation.dispose();
+    if (changed == true && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Password changed. Please login again.')),
+      );
+      await widget.onLoggedOut();
+    }
+  }
 
   Future<void> _editOwnProfile() async {
     final user = _user;
@@ -655,7 +766,10 @@ class _DashboardTab extends StatelessWidget {
           const SizedBox(height: 26),
           if (dashboard.teacherClasses.isNotEmpty ||
               dashboard.teacherSubjects.isNotEmpty) ...[
-            _TeacherDashboardSections(dashboard: dashboard),
+            _TeacherDashboardSections(
+              dashboard: dashboard,
+              onSubjectTap: (_) {},
+            ),
             const SizedBox(height: 24),
           ],
           Row(
@@ -786,6 +900,7 @@ class _TeacherDashboardTab extends StatelessWidget {
     required this.canViewAcademic,
     required this.canEnterMarks,
     required this.canManageAttendance,
+    required this.onSubjectTap,
   });
 
   final DashboardData dashboard;
@@ -794,6 +909,7 @@ class _TeacherDashboardTab extends StatelessWidget {
   final bool canViewAcademic;
   final bool canEnterMarks;
   final bool canManageAttendance;
+  final ValueChanged<TeacherSubjectInfo> onSubjectTap;
 
   @override
   Widget build(BuildContext context) {
@@ -909,7 +1025,10 @@ class _TeacherDashboardTab extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 26),
-          _TeacherDashboardSections(dashboard: dashboard),
+          _TeacherDashboardSections(
+            dashboard: dashboard,
+            onSubjectTap: onSubjectTap,
+          ),
           if (dashboard.studentsByClass.isNotEmpty) ...[
             const SizedBox(height: 18),
             Text(
@@ -1017,9 +1136,13 @@ class _MetricDivider extends StatelessWidget {
 }
 
 class _TeacherDashboardSections extends StatelessWidget {
-  const _TeacherDashboardSections({required this.dashboard});
+  const _TeacherDashboardSections({
+    required this.dashboard,
+    required this.onSubjectTap,
+  });
 
   final DashboardData dashboard;
+  final ValueChanged<TeacherSubjectInfo> onSubjectTap;
 
   @override
   Widget build(BuildContext context) {
@@ -1054,23 +1177,108 @@ class _TeacherDashboardSections extends StatelessWidget {
           ...dashboard.teacherSubjects.map(
             (item) => Card(
               margin: const EdgeInsets.only(bottom: 8),
-              child: ListTile(
-                leading: const CircleAvatar(
-                  backgroundColor: Color(0xFFE8F8F5),
-                  child: Icon(
-                    Icons.menu_book_rounded,
-                    color: Color(0xFF0B9B8E),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: () => onSubjectTap(item),
+                child: ListTile(
+                  leading: const CircleAvatar(
+                    backgroundColor: Color(0xFFE8F8F5),
+                    child: Icon(
+                      Icons.menu_book_rounded,
+                      color: Color(0xFF0B9B8E),
+                    ),
                   ),
-                ),
-                title: Text(item.subjectName),
-                subtitle: Text(
-                  '${item.className} · ${item.sectionName} · ${item.yearName}',
+                  title: Text(item.subjectName),
+                  subtitle: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '${item.className} · ${item.sectionName} · ${item.yearName}',
+                      ),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 6,
+                        children: [
+                          _SubjectTestCountBadge(
+                            label: 'CT',
+                            count: item.ctCount,
+                            color: const Color(0xFF3D5AF1),
+                          ),
+                          _SubjectTestCountBadge(
+                            label: 'ST',
+                            count: item.stCount,
+                            color: const Color(0xFFD27B13),
+                          ),
+                          _SubjectExamStatusBadge(subject: item),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
           ),
         ],
       ],
+    );
+  }
+}
+
+class _SubjectTestCountBadge extends StatelessWidget {
+  const _SubjectTestCountBadge({
+    required this.label,
+    required this.count,
+    required this.color,
+  });
+
+  final String label;
+  final int count;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+    decoration: BoxDecoration(
+      color: color.withValues(alpha: .10),
+      borderRadius: BorderRadius.circular(20),
+    ),
+    child: Text(
+      '$label: $count',
+      style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.w800),
+    ),
+  );
+}
+
+class _SubjectExamStatusBadge extends StatelessWidget {
+  const _SubjectExamStatusBadge({required this.subject});
+
+  final TeacherSubjectInfo subject;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = switch (subject.examStatus) {
+      'Complete' => const Color(0xFF168A4A),
+      'Partial' => const Color(0xFFD97706),
+      'Pending' => const Color(0xFFD32F2F),
+      _ => Colors.grey,
+    };
+    final label = subject.examCount == 0
+        ? 'Exam: No Exam'
+        : 'Exam: ${subject.examStatus} (${subject.examCompletedCount}/${subject.examCount})';
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: .10),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          color: color,
+          fontSize: 11,
+          fontWeight: FontWeight.w800,
+        ),
+      ),
     );
   }
 }
@@ -1331,11 +1539,13 @@ class _ProfileTab extends StatelessWidget {
     required this.user,
     required this.onLogout,
     required this.onEdit,
+    required this.onChangePassword,
   });
 
   final AppUser user;
   final VoidCallback onLogout;
   final VoidCallback onEdit;
+  final VoidCallback onChangePassword;
 
   @override
   Widget build(BuildContext context) {
@@ -1467,6 +1677,12 @@ class _ProfileTab extends StatelessWidget {
           onPressed: onEdit,
           icon: const Icon(Icons.edit_outlined),
           label: const Text('Edit profile'),
+        ),
+        const SizedBox(height: 10),
+        OutlinedButton.icon(
+          onPressed: () => onChangePassword(),
+          icon: const Icon(Icons.lock_outline_rounded),
+          label: const Text('Change password'),
         ),
         const SizedBox(height: 10),
         OutlinedButton.icon(

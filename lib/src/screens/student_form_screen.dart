@@ -204,142 +204,145 @@ class _StudentFormScreenState extends State<StudentFormScreen> {
     final editing = widget.student != null;
     return Scaffold(
       appBar: AppBar(title: Text(editing ? 'Edit student' : 'Add student')),
-      body: Form(
-        key: _formKey,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-          children: [
-            const Align(
-              alignment: Alignment.centerRight,
-              child: FormRequiredHint(),
-            ),
-            const _FormHeading('Academic information'),
-            _OptionField(
-              label: 'Session',
-              value: _yearId,
-              options: widget.years,
-              onChanged: editing
-                  ? null
-                  : (value) => setState(() => _yearId = value),
-            ),
-            const SizedBox(height: 12),
-            _OptionField(
-              label: 'Class',
-              value: _levelId,
-              options: widget.levels,
-              onChanged: editing
-                  ? null
-                  : (value) {
-                      setState(() {
-                        _levelId = value;
-                        _sectionId = null;
-                      });
-                      _loadSections(value);
-                    },
-            ),
-            const SizedBox(height: 12),
-            if (_loadingSections)
-              const LinearProgressIndicator()
-            else
+      body: SafeArea(
+        bottom: true,
+        child: Form(
+          key: _formKey,
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
+            children: [
+              const Align(
+                alignment: Alignment.centerRight,
+                child: FormRequiredHint(),
+              ),
+              const _FormHeading('Academic information'),
               _OptionField(
-                label: 'Section',
-                value: _sectionId,
-                options: _sections,
+                label: 'Session',
+                value: _yearId,
+                options: widget.years,
                 onChanged: editing
                     ? null
-                    : (value) => setState(() => _sectionId = value),
+                    : (value) => setState(() => _yearId = value),
               ),
-            const SizedBox(height: 12),
-            _textField('roll', 'Roll number', number: true, readOnly: editing),
-            if (editing) ...[
-              const SizedBox(height: 8),
-              const Text(
-                'Use Transfer or Promote to change session, class, section, or roll.',
+              const SizedBox(height: 12),
+              _OptionField(
+                label: 'Class',
+                value: _levelId,
+                options: widget.levels,
+                onChanged: editing
+                    ? null
+                    : (value) {
+                        setState(() {
+                          _levelId = value;
+                          _sectionId = null;
+                        });
+                        _loadSections(value);
+                      },
               ),
-            ],
-            const SizedBox(height: 12),
-            _enumField(
-              'Fee category',
-              _feeCategory,
-              const {
+              const SizedBox(height: 12),
+              if (_loadingSections)
+                const LinearProgressIndicator()
+              else
+                _OptionField(
+                  label: 'Section',
+                  value: _sectionId,
+                  options: _sections,
+                  onChanged: editing
+                      ? null
+                      : (value) => setState(() => _sectionId = value),
+                ),
+              const SizedBox(height: 12),
+              _textField(
+                'roll',
+                'Roll number',
+                number: true,
+                readOnly: editing,
+              ),
+              if (editing) ...[
+                const SizedBox(height: 8),
+                const Text(
+                  'Use Transfer or Promote to change session, class, section, or roll.',
+                ),
+              ],
+              const SizedBox(height: 12),
+              _enumField('Fee category', _feeCategory, const {
                 'general': 'General',
                 'half_free': 'Half free',
                 'full_free': 'Full free',
-              },
-              (value) => setState(() => _feeCategory = value),
-            ),
-            const SizedBox(height: 12),
-            _textField('discount', 'Discount', number: true, required: false),
-            const _FormHeading('Student information'),
-            _textField('name', 'Name in English'),
-            const SizedBox(height: 12),
-            _textField('name_bangla', 'Name in Bangla', required: false),
-            const SizedBox(height: 12),
-            AppDateField(
-              label: 'Date of birth',
-              value: _fields['dob']!.text.isEmpty
-                  ? 'Select date'
-                  : _fields['dob']!.text,
-              required: true,
-              onTap: _pickDob,
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: _enumField('Gender', _gender, const {
-                    'male': 'Male',
-                    'female': 'Female',
-                    'other': 'Other',
-                  }, (value) => setState(() => _gender = value)),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: _enumField(
-                    'Religion',
-                    _religion,
-                    const {
+              }, (value) => setState(() => _feeCategory = value)),
+              const SizedBox(height: 12),
+              _textField('discount', 'Discount', number: true, required: false),
+              const _FormHeading('Student information'),
+              _textField('name', 'Name in English'),
+              const SizedBox(height: 12),
+              _textField('name_bangla', 'Name in Bangla', required: false),
+              const SizedBox(height: 12),
+              AppDateField(
+                label: 'Date of birth',
+                value: _fields['dob']!.text.isEmpty
+                    ? 'Select date'
+                    : _fields['dob']!.text,
+                required: true,
+                onTap: _pickDob,
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: _enumField('Gender', _gender, const {
+                      'male': 'Male',
+                      'female': 'Female',
+                      'other': 'Other',
+                    }, (value) => setState(() => _gender = value)),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: _enumField('Religion', _religion, const {
                       'islam': 'Islam',
                       'hinduism': 'Hinduism',
                       'christianity': 'Christianity',
                       'buddhism': 'Buddhism',
                       'other': 'Other',
-                    },
-                    (value) => setState(() => _religion = value),
+                    }, (value) => setState(() => _religion = value)),
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            _textField('phone', 'Student phone', required: false, phone: true),
-            const SizedBox(height: 12),
-            _textField('sms_phone', 'SMS phone', phone: true),
-            const SizedBox(height: 12),
-            _textField('email', 'Email', required: false, email: true),
-            const SizedBox(height: 12),
-            _textField('present_address', 'Present address', lines: 2),
-            const SizedBox(height: 12),
-            _textField('permanent_address', 'Permanent address', lines: 2),
-            const _FormHeading('Guardian information'),
-            _textField('father_name', "Father's name"),
-            const SizedBox(height: 12),
-            _textField('father_phone', "Father's phone", phone: true),
-            const SizedBox(height: 12),
-            _textField('mother_name', "Mother's name"),
-            const SizedBox(height: 12),
-            _textField('mother_phone', "Mother's phone", phone: true),
-            const SizedBox(height: 24),
-            FilledButton.icon(
-              onPressed: _saving ? null : _save,
-              icon: _saving
-                  ? const SizedBox.square(
-                      dimension: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.save_outlined),
-              label: Text(editing ? 'Save changes' : 'Create student'),
-            ),
-          ],
+                ],
+              ),
+              const SizedBox(height: 12),
+              _textField(
+                'phone',
+                'Student phone',
+                required: false,
+                phone: true,
+              ),
+              const SizedBox(height: 12),
+              _textField('sms_phone', 'SMS phone', phone: true),
+              const SizedBox(height: 12),
+              _textField('email', 'Email', required: false, email: true),
+              const SizedBox(height: 12),
+              _textField('present_address', 'Present address', lines: 2),
+              const SizedBox(height: 12),
+              _textField('permanent_address', 'Permanent address', lines: 2),
+              const _FormHeading('Guardian information'),
+              _textField('father_name', "Father's name"),
+              const SizedBox(height: 12),
+              _textField('father_phone', "Father's phone", phone: true),
+              const SizedBox(height: 12),
+              _textField('mother_name', "Mother's name"),
+              const SizedBox(height: 12),
+              _textField('mother_phone', "Mother's phone", phone: true),
+              const SizedBox(height: 24),
+              FilledButton.icon(
+                onPressed: _saving ? null : _save,
+                icon: _saving
+                    ? const SizedBox.square(
+                        dimension: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.save_outlined),
+                label: Text(editing ? 'Save changes' : 'Create student'),
+              ),
+            ],
+          ),
         ),
       ),
     );

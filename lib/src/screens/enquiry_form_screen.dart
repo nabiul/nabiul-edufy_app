@@ -6,7 +6,13 @@ import '../services/api_client.dart';
 import '../widgets/form_design.dart';
 
 class EnquiryFormScreen extends StatefulWidget {
-  const EnquiryFormScreen({required this.apiClient, required this.token, required this.options, this.enquiry, super.key});
+  const EnquiryFormScreen({
+    required this.apiClient,
+    required this.token,
+    required this.options,
+    this.enquiry,
+    super.key,
+  });
   final ApiClient apiClient;
   final String token;
   final EnquiryOptions options;
@@ -31,7 +37,17 @@ class _EnquiryFormScreenState extends State<EnquiryFormScreen> {
     super.initState();
     final item = widget.enquiry;
     _fields = {
-      for (final key in ['student_name', 'guardian_name', 'phone', 'alternate_phone', 'email', 'source', 'admission_application_id', 'notes', 'lost_reason'])
+      for (final key in [
+        'student_name',
+        'guardian_name',
+        'phone',
+        'alternate_phone',
+        'email',
+        'source',
+        'admission_application_id',
+        'notes',
+        'lost_reason',
+      ])
         key: TextEditingController(),
     };
     _fields['student_name']!.text = item?.studentName ?? '';
@@ -40,12 +56,15 @@ class _EnquiryFormScreenState extends State<EnquiryFormScreen> {
     _fields['alternate_phone']!.text = item?.alternatePhone ?? '';
     _fields['email']!.text = item?.email ?? '';
     _fields['source']!.text = item?.source ?? '';
-    _fields['admission_application_id']!.text = item?.admissionApplicationId?.toString() ?? '';
+    _fields['admission_application_id']!.text =
+        item?.admissionApplicationId?.toString() ?? '';
     _fields['notes']!.text = item?.notes ?? '';
     _levelId = item?.levelId;
     _yearId = item?.yearId;
     _status = item?.status ?? 'new';
-    _followUpDate = item?.nextFollowUpAt == null ? null : DateTime.tryParse(item!.nextFollowUpAt!);
+    _followUpDate = item?.nextFollowUpAt == null
+        ? null
+        : DateTime.tryParse(item!.nextFollowUpAt!);
   }
 
   @override
@@ -56,11 +75,19 @@ class _EnquiryFormScreenState extends State<EnquiryFormScreen> {
     super.dispose();
   }
 
-  TextFormField _field(String key, String label, {bool required = false, TextInputType? type, int lines = 1}) => TextFormField(
+  TextFormField _field(
+    String key,
+    String label, {
+    bool required = false,
+    TextInputType? type,
+    int lines = 1,
+  }) => TextFormField(
     controller: _fields[key],
     keyboardType: type,
     maxLines: lines,
-    validator: required ? (value) => value?.trim().isEmpty == true ? 'Required' : null : null,
+    validator: required
+        ? (value) => value?.trim().isEmpty == true ? 'Required' : null
+        : null,
     decoration: InputDecoration(labelText: required ? '$label *' : label),
   );
 
@@ -87,7 +114,13 @@ class _EnquiryFormScreenState extends State<EnquiryFormScreen> {
     setState(() => _saving = true);
     final followUpAt = _followUpDate == null
         ? null
-        : DateTime(_followUpDate!.year, _followUpDate!.month, _followUpDate!.day, 23, 59).toIso8601String();
+        : DateTime(
+            _followUpDate!.year,
+            _followUpDate!.month,
+            _followUpDate!.day,
+            23,
+            59,
+          ).toIso8601String();
     final data = {
       'student_name': _fields['student_name']!.text.trim(),
       'guardian_name': _fields['guardian_name']!.text.trim(),
@@ -99,19 +132,27 @@ class _EnquiryFormScreenState extends State<EnquiryFormScreen> {
       'source': _fields['source']!.text.trim(),
       'status': _status,
       'next_follow_up_at': followUpAt,
-      'admission_application_id': int.tryParse(_fields['admission_application_id']!.text.trim()),
+      'admission_application_id': int.tryParse(
+        _fields['admission_application_id']!.text.trim(),
+      ),
       'notes': _fields['notes']!.text.trim(),
       'lost_reason': _fields['lost_reason']!.text.trim(),
     };
     try {
-      await widget.apiClient.saveEnquiry(widget.token, data, id: widget.enquiry?.id);
+      await widget.apiClient.saveEnquiry(
+        widget.token,
+        data,
+        id: widget.enquiry?.id,
+      );
       if (!mounted) return;
       setState(() => _saving = false);
       Navigator.pop(context, true);
     } on ApiException catch (error) {
       if (mounted) {
         setState(() => _saving = false);
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.message)));
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(error.message)));
       }
     }
   }
@@ -119,42 +160,122 @@ class _EnquiryFormScreenState extends State<EnquiryFormScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(_editing ? 'Edit admission enquiry' : 'New admission enquiry')),
-      body: Form(
-        key: _formKey,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-          children: [
-            const Align(alignment: Alignment.centerRight, child: FormRequiredHint()),
-            const FormSectionLabel(title: 'Student and guardian information', icon: Icons.person_outline_rounded),
-            _field('student_name', 'Student name', required: true),
-            const SizedBox(height: 12),
-            _field('guardian_name', 'Guardian name'),
-            const SizedBox(height: 12),
-            _field('phone', 'Primary phone', required: true, type: TextInputType.phone),
-            const SizedBox(height: 12),
-            _field('alternate_phone', 'Alternate phone', type: TextInputType.phone),
-            const SizedBox(height: 12),
-            _field('email', 'Email', type: TextInputType.emailAddress),
-            const FormSectionLabel(title: 'Admission interest', icon: Icons.school_outlined),
-            DropdownButtonFormField<int>(initialValue: _levelId, decoration: const InputDecoration(labelText: 'Interested class'), items: widget.options.levels.map((AcademicOption option) => DropdownMenuItem(value: option.id, child: Text(option.name))).toList(), onChanged: (value) => setState(() => _levelId = value)),
-            const SizedBox(height: 12),
-            DropdownButtonFormField<int>(initialValue: _yearId, decoration: const InputDecoration(labelText: 'Academic year'), items: widget.options.years.map((AcademicOption option) => DropdownMenuItem(value: option.id, child: Text(option.name))).toList(), onChanged: (value) => setState(() => _yearId = value)),
-            const SizedBox(height: 12),
-            _field('source', 'Source'),
-            const SizedBox(height: 12),
-            DropdownButtonFormField<String>(initialValue: _status, decoration: const InputDecoration(labelText: 'Status'), items: widget.options.statuses.map((status) => DropdownMenuItem(value: status, child: Text(status.replaceAll('_', ' ')))).toList(), onChanged: (value) => setState(() => _status = value ?? 'new')),
-            const SizedBox(height: 12),
-            AppDateField(label: 'Next follow-up', value: _dateLabel(), onTap: _pickFollowUpDate),
-            const FormSectionLabel(title: 'Notes', icon: Icons.notes_rounded),
-            _field('admission_application_id', 'Admission application ID', type: TextInputType.number),
-            const SizedBox(height: 12),
-            _field('notes', 'Notes', lines: 4),
-            const SizedBox(height: 12),
-            _field('lost_reason', 'Lost reason', lines: 2),
-            const SizedBox(height: 24),
-            FilledButton.icon(onPressed: _saving ? null : _save, icon: _saving ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.save_outlined), label: Text(_editing ? 'Save changes' : 'Create enquiry')),
-          ],
+      appBar: AppBar(
+        title: Text(
+          _editing ? 'Edit admission enquiry' : 'New admission enquiry',
+        ),
+      ),
+      body: SafeArea(
+        bottom: true,
+        child: Form(
+          key: _formKey,
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
+            children: [
+              const Align(
+                alignment: Alignment.centerRight,
+                child: FormRequiredHint(),
+              ),
+              const FormSectionLabel(
+                title: 'Student and guardian information',
+                icon: Icons.person_outline_rounded,
+              ),
+              _field('student_name', 'Student name', required: true),
+              const SizedBox(height: 12),
+              _field('guardian_name', 'Guardian name'),
+              const SizedBox(height: 12),
+              _field(
+                'phone',
+                'Primary phone',
+                required: true,
+                type: TextInputType.phone,
+              ),
+              const SizedBox(height: 12),
+              _field(
+                'alternate_phone',
+                'Alternate phone',
+                type: TextInputType.phone,
+              ),
+              const SizedBox(height: 12),
+              _field('email', 'Email', type: TextInputType.emailAddress),
+              const FormSectionLabel(
+                title: 'Admission interest',
+                icon: Icons.school_outlined,
+              ),
+              DropdownButtonFormField<int>(
+                initialValue: _levelId,
+                decoration: const InputDecoration(
+                  labelText: 'Interested class',
+                ),
+                items: widget.options.levels
+                    .map(
+                      (AcademicOption option) => DropdownMenuItem(
+                        value: option.id,
+                        child: Text(option.name),
+                      ),
+                    )
+                    .toList(),
+                onChanged: (value) => setState(() => _levelId = value),
+              ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<int>(
+                initialValue: _yearId,
+                decoration: const InputDecoration(labelText: 'Academic year'),
+                items: widget.options.years
+                    .map(
+                      (AcademicOption option) => DropdownMenuItem(
+                        value: option.id,
+                        child: Text(option.name),
+                      ),
+                    )
+                    .toList(),
+                onChanged: (value) => setState(() => _yearId = value),
+              ),
+              const SizedBox(height: 12),
+              _field('source', 'Source'),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                initialValue: _status,
+                decoration: const InputDecoration(labelText: 'Status'),
+                items: widget.options.statuses
+                    .map(
+                      (status) => DropdownMenuItem(
+                        value: status,
+                        child: Text(status.replaceAll('_', ' ')),
+                      ),
+                    )
+                    .toList(),
+                onChanged: (value) => setState(() => _status = value ?? 'new'),
+              ),
+              const SizedBox(height: 12),
+              AppDateField(
+                label: 'Next follow-up',
+                value: _dateLabel(),
+                onTap: _pickFollowUpDate,
+              ),
+              const FormSectionLabel(title: 'Notes', icon: Icons.notes_rounded),
+              _field(
+                'admission_application_id',
+                'Admission application ID',
+                type: TextInputType.number,
+              ),
+              const SizedBox(height: 12),
+              _field('notes', 'Notes', lines: 4),
+              const SizedBox(height: 12),
+              _field('lost_reason', 'Lost reason', lines: 2),
+              const SizedBox(height: 24),
+              FilledButton.icon(
+                onPressed: _saving ? null : _save,
+                icon: _saving
+                    ? const SizedBox.square(
+                        dimension: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.save_outlined),
+                label: Text(_editing ? 'Save changes' : 'Create enquiry'),
+              ),
+            ],
+          ),
         ),
       ),
     );

@@ -88,12 +88,22 @@ class TeacherSubjectInfo {
     required this.className,
     required this.sectionName,
     required this.subjectName,
+    this.ctCount = 0,
+    this.stCount = 0,
+    this.examCount = 0,
+    this.examCompletedCount = 0,
+    this.examStatus = 'No Exam',
   });
 
   final String yearName;
   final String className;
   final String sectionName;
   final String subjectName;
+  final int ctCount;
+  final int stCount;
+  final int examCount;
+  final int examCompletedCount;
+  final String examStatus;
 
   factory TeacherSubjectInfo.fromJson(Map<String, dynamic> json) =>
       TeacherSubjectInfo(
@@ -101,6 +111,12 @@ class TeacherSubjectInfo {
         className: json['class_name'] as String? ?? '',
         sectionName: json['section_name'] as String? ?? '',
         subjectName: json['subject_name'] as String? ?? '',
+        ctCount: (json['ct_count'] as num?)?.toInt() ?? 0,
+        stCount: (json['st_count'] as num?)?.toInt() ?? 0,
+        examCount: (json['exam_count'] as num?)?.toInt() ?? 0,
+        examCompletedCount:
+            (json['exam_completed_count'] as num?)?.toInt() ?? 0,
+        examStatus: json['exam_status'] as String? ?? 'No Exam',
       );
 }
 

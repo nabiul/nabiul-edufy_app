@@ -99,10 +99,18 @@ class _AcademicResultsScreenState extends State<AcademicResultsScreen> {
       _inputs.clear();
       if (mounted) setState(() => _marks = data);
     } catch (e) {
-      if (mounted)
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('$e')));
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              backgroundColor: const Color(0xFFD32F2F),
+              behavior: SnackBarBehavior.floating,
+              duration: const Duration(seconds: 4),
+              content: Text('$e'),
+            ),
+          );
+      }
     }
   }
 
@@ -129,10 +137,24 @@ class _AcademicResultsScreenState extends State<AcademicResultsScreen> {
         'subject_id': subject['id'],
         'marks': values,
       });
-      if (mounted)
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Marks saved successfully.')),
-        );
+      for (final controller in _inputs.values) {
+        controller.dispose();
+      }
+      _inputs.clear();
+      if (mounted) {
+        setState(() {
+          _groupIndex = null;
+          _exam = null;
+          _subject = null;
+          _marks = null;
+          _transcript = null;
+        });
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            const SnackBar(content: Text('Marks saved successfully.')),
+          );
+      }
     } catch (e) {
       if (mounted)
         ScaffoldMessenger.of(
@@ -168,103 +190,107 @@ class _AcademicResultsScreenState extends State<AcademicResultsScreen> {
       appBar: AppBar(title: const Text('Academic Results')),
       body: _error != null
           ? Center(child: Text(_error!))
-          : ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                DropdownButtonFormField<int>(
-                  value: _groupIndex,
-                  decoration: const InputDecoration(
-                    labelText: 'Class / Section',
-                  ),
-                  items: [
-                    for (var i = 0; i < _groups.length; i++)
-                      DropdownMenuItem(
-                        value: i,
-                        child: Text(
-                          '${_groups[i]['year']['name']} · ${_groups[i]['level']['name']} · ${_groups[i]['section']['name']}',
-                        ),
-                      ),
-                  ],
-                  onChanged: (v) => setState(() {
-                    _groupIndex = v;
-                    _exam = null;
-                    _subject = null;
-                    _marks = null;
-                  }),
-                ),
-                if (_group != null)
-                  DropdownButtonFormField<Map<String, dynamic>>(
-                    value: _exam,
-                    decoration: const InputDecoration(labelText: 'Exam'),
+          : SafeArea(
+              bottom: true,
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
+                children: [
+                  DropdownButtonFormField<int>(
+                    value: _groupIndex,
+                    decoration: const InputDecoration(
+                      labelText: 'Class / Section',
+                    ),
                     items: [
-                      for (final e in _exams)
+                      for (var i = 0; i < _groups.length; i++)
                         DropdownMenuItem(
-                          value: e as Map<String, dynamic>,
-                          child: Text(e['name'] as String),
+                          value: i,
+                          child: Text(
+                            '${_groups[i]['year']['name']} · ${_groups[i]['level']['name']} · ${_groups[i]['section']['name']}',
+                          ),
                         ),
                     ],
                     onChanged: (v) => setState(() {
-                      _exam = v;
+                      _groupIndex = v;
+                      _exam = null;
                       _subject = null;
                       _marks = null;
-                      _transcript = null;
                     }),
                   ),
-                if (_exam != null && widget.transcriptMode)
-                  Column(
-                    children: [
-                      TextField(
-                        controller: _transcriptRollController,
-                        keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(
-                          labelText: 'Roll (optional)',
-                          hintText: 'Leave blank to show all students',
-                          prefixIcon: Icon(Icons.filter_alt_outlined),
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      FilledButton.icon(
-                        onPressed: _loadTranscript,
-                        icon: const Icon(Icons.receipt_long),
-                        label: const Text('View Transcript'),
-                      ),
-                    ],
-                  ),
-                if (_exam != null && !widget.transcriptMode)
-                  DropdownButtonFormField<Map<String, dynamic>>(
-                    value: _subject,
-                    decoration: const InputDecoration(labelText: 'Subject'),
-                    items: [
-                      for (final s in _subjects)
-                        DropdownMenuItem(
-                          value: s as Map<String, dynamic>,
-                          child: Text(s['name'] as String),
-                        ),
-                    ],
-                    onChanged: (v) {
-                      setState(() {
-                        _subject = v;
+                  if (_group != null)
+                    DropdownButtonFormField<Map<String, dynamic>>(
+                      value: _exam,
+                      decoration: const InputDecoration(labelText: 'Exam'),
+                      items: [
+                        for (final e in _exams)
+                          DropdownMenuItem(
+                            value: e as Map<String, dynamic>,
+                            child: Text(e['name'] as String),
+                          ),
+                      ],
+                      onChanged: (v) => setState(() {
+                        _exam = v;
+                        _subject = null;
                         _marks = null;
-                      });
-                      _loadMarks();
-                    },
-                  ),
-                if (_marks != null && !widget.transcriptMode) ...[
-                  const SizedBox(height: 18),
-                  for (final student in _mapList(_marks!['students']))
-                    _studentRow(student),
-                  if (widget.canEnterMarks)
-                    FilledButton.icon(
-                      onPressed: _save,
-                      icon: const Icon(Icons.save),
-                      label: const Text('Save Marks'),
+                        _transcript = null;
+                      }),
                     ),
+                  if (_exam != null && widget.transcriptMode)
+                    Column(
+                      children: [
+                        TextField(
+                          controller: _transcriptRollController,
+                          keyboardType: TextInputType.number,
+                          decoration: const InputDecoration(
+                            labelText: 'Roll (optional)',
+                            hintText: 'Leave blank to show all students',
+                            prefixIcon: Icon(Icons.filter_alt_outlined),
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        FilledButton.icon(
+                          onPressed: _loadTranscript,
+                          icon: const Icon(Icons.receipt_long),
+                          label: const Text('View Transcript'),
+                        ),
+                      ],
+                    ),
+                  if (_exam != null && !widget.transcriptMode)
+                    DropdownButtonFormField<Map<String, dynamic>>(
+                      value: _subject,
+                      decoration: const InputDecoration(labelText: 'Subject'),
+                      items: [
+                        for (final s in _subjects)
+                          DropdownMenuItem(
+                            value: s as Map<String, dynamic>,
+                            child: Text(s['name'] as String),
+                          ),
+                      ],
+                      onChanged: (v) {
+                        setState(() {
+                          _subject = v;
+                          _marks = null;
+                        });
+                        _loadMarks();
+                      },
+                    ),
+                  if (_marks != null && !widget.transcriptMode) ...[
+                    const SizedBox(height: 18),
+                    for (final student in _mapList(_marks!['students']))
+                      _studentRow(student),
+                    if (widget.canEnterMarks)
+                      FilledButton.icon(
+                        onPressed: _save,
+                        icon: const Icon(Icons.save),
+                        label: const Text('Save Marks'),
+                      ),
+                  ],
+                  if (_transcript != null) ...[
+                    const SizedBox(height: 18),
+                    for (final row in _mapList(_transcript))
+                      _transcriptCard(row),
+                  ],
                 ],
-                if (_transcript != null) ...[
-                  const SizedBox(height: 18),
-                  for (final row in _mapList(_transcript)) _transcriptCard(row),
-                ],
-              ],
+              ),
             ),
     );
   }
@@ -526,17 +552,25 @@ class _AcademicResultsScreenState extends State<AcademicResultsScreen> {
     }).toList();
     final fields = components.map((component) {
       final name = '${component['name']}';
+      final maximum = num.tryParse('${component['full_marks']}') ?? 0;
+      final maximumLabel = maximum % 1 == 0
+          ? maximum.toInt().toString()
+          : maximum.toString();
+      final key = '$id|$name';
       return SizedBox(
         width: 100,
         child: TextField(
           controller: _inputs.putIfAbsent(
-            '$id|$name',
+            key,
             () => TextEditingController(text: '${marks[name] ?? ''}'),
           ),
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          onChanged: (value) => _clampExamMark(key, value, maximum),
           decoration: InputDecoration(
-            labelText: _componentLabel(name),
-            hintText: 'Max ${component['full_marks']}',
+            labelText: '${_componentLabel(name)} (Max $maximumLabel)',
+            hintText: '0 - $maximumLabel',
+            labelStyle: const TextStyle(fontSize: 10),
+            floatingLabelStyle: const TextStyle(fontSize: 10),
             isDense: true,
           ),
         ),
@@ -563,6 +597,28 @@ class _AcademicResultsScreenState extends State<AcademicResultsScreen> {
         ),
       ),
     );
+  }
+
+  void _clampExamMark(String key, String value, num maximum) {
+    final entered = double.tryParse(value.trim());
+    if (entered == null || entered <= maximum) return;
+    final limit = maximum % 1 == 0 ? maximum.toInt().toString() : '$maximum';
+    final controller = _inputs[key];
+    if (controller == null) return;
+    controller.value = controller.value.copyWith(
+      text: limit,
+      selection: TextSelection.collapsed(offset: limit.length),
+      composing: TextRange.empty,
+    );
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          backgroundColor: const Color(0xFFD97706),
+          duration: const Duration(milliseconds: 1600),
+          content: Text('Marks cannot be more than $limit.'),
+        ),
+      );
   }
 
   String _componentLabel(dynamic name) {

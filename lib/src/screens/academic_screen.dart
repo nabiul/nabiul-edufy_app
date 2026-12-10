@@ -185,6 +185,24 @@ class _AcademicScreenState extends State<AcademicScreen> {
     }
   }
 
+  void _resetStudentSearch() {
+    _searchController.clear();
+    setState(() {
+      _students = const [];
+      _studentPage = 0;
+      _studentLastPage = 1;
+      _studentLoading = false;
+      _loadingMoreStudents = false;
+      _levelId = null;
+      _sectionId = null;
+      _sections = const [];
+      _error = null;
+    });
+    if (_studentScrollController.hasClients) {
+      _studentScrollController.jumpTo(0);
+    }
+  }
+
   Future<void> _selectLevel(int? levelId) async {
     setState(() {
       _levelId = levelId;
@@ -551,7 +569,7 @@ class _AcademicScreenState extends State<AcademicScreen> {
   }
 
   Future<void> _openResults(bool transcriptMode) async {
-    await Navigator.of(context).push(
+    final saved = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
         builder: (_) => AcademicResultsScreen(
           apiClient: widget.apiClient,
@@ -563,6 +581,14 @@ class _AcademicScreenState extends State<AcademicScreen> {
         ),
       ),
     );
+    if (saved == true && mounted) {
+      _resetStudentSearch();
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(content: Text('Marks saved successfully.')),
+        );
+    }
   }
 
   Future<void> _openClassTests() async {

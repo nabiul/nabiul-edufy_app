@@ -130,7 +130,7 @@ class AppUser {
 
   factory AppUser.fromJson(Map<String, dynamic> json) => AppUser(
     id: json['id'] as int,
-    fullName: json['full_name'] as String? ?? '',
+    fullName: _normalizeName(json['full_name'] as String? ?? ''),
     username: json['username'] as String? ?? '',
     email: json['email'] as String?,
     phone: json['phone'] as String?,
@@ -146,4 +146,18 @@ class AppUser {
       (key, value) => MapEntry(key, value == true),
     ),
   );
+
+  static String _normalizeName(String value) {
+    final name = value.trim().replaceAll(RegExp(r'\s+'), ' ');
+    final words = name.split(' ');
+    if (words.length.isEven) {
+      final half = words.length ~/ 2;
+      final first = words.sublist(0, half).join(' ');
+      final second = words.sublist(half).join(' ');
+      if (first.isNotEmpty && first.toLowerCase() == second.toLowerCase()) {
+        return first;
+      }
+    }
+    return name;
+  }
 }
