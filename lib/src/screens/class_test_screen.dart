@@ -114,6 +114,7 @@ class _ClassTestScreenState extends State<ClassTestScreen> {
           }
         }
       }
+      _populateTestFields(_test);
       _resetInputs((sheet['students'] as List<dynamic>? ?? const []));
       if (mounted) setState(() {});
     } catch (error) {
@@ -138,6 +139,21 @@ class _ClassTestScreenState extends State<ClassTestScreen> {
       );
       if (existing is Map && existing['absent'] == true) _absent.add(id);
     }
+  }
+
+  void _populateTestFields(Map<String, dynamic>? test) {
+    if (test == null) {
+      _name.clear();
+      _date.text = _today();
+      _type = 'CT';
+      _fullMarks.text = '15';
+      return;
+    }
+
+    _name.text = '${test['name'] ?? ''}';
+    _date.text = '${test['test_date'] ?? _today()}';
+    _type = '${test['test_type'] ?? 'CT'}';
+    _fullMarks.text = '${test['full_marks'] ?? 15}';
   }
 
   void _clampMark(int id, String value) {
@@ -534,19 +550,7 @@ class _ClassTestScreenState extends State<ClassTestScreen> {
                           onChanged: (value) {
                             setState(() {
                               _test = value;
-                              if (value != null) {
-                                _name.text = '${value['name'] ?? ''}';
-                                _date.text =
-                                    '${value['test_date'] ?? _today()}';
-                                _type = '${value['test_type'] ?? 'CT'}';
-                                _fullMarks.text =
-                                    '${value['full_marks'] ?? 20}';
-                              } else {
-                                _name.clear();
-                                _date.text = _today();
-                                _type = 'CT';
-                                _fullMarks.text = '15';
-                              }
+                              _populateTestFields(value);
                             });
                             _loadSheet();
                           },
@@ -592,8 +596,9 @@ class _ClassTestScreenState extends State<ClassTestScreen> {
                                       if (value != null) {
                                         setState(() {
                                           _type = value;
-                                          _fullMarks.text =
-                                              value == 'ST' ? '5' : '15';
+                                          _fullMarks.text = value == 'ST'
+                                              ? '5'
+                                              : '15';
                                         });
                                         _clampAllMarks();
                                       }
